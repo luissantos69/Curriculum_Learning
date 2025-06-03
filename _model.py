@@ -7,6 +7,8 @@ class MLP(nn.Module):
     @nn.compact
     def __call__(self, x):
         x = nn.Dense(self.hidden_dim)(x)
-        x = nn.relu(x)
+        x = nn.tanh(x)
+        x = nn.Dense(self.hidden_dim)(x)
+        x = nn.tanh(x)
         x = nn.Dense(self.output_dim)(x)
         return x

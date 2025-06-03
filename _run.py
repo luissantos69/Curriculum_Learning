@@ -1,4 +1,4 @@
-from _experiment_1 import run
+from _experiment_1 import run_experiment_1 
 
 if __name__ == "__main__":
-    run()
+    run_experiment_1()
