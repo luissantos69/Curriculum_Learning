@@ -1,0 +1,18 @@
+model:
+  hidden_dim: 128
+  output_dim: 1
+
+training:
+  batch_size: 64
+  num_epochs: 50
+  learning_rate: 0.001
+  seed: 42
+  curriculum: "easy_to_hard"
+
+dataset:
+  type: "synthetic_regression"
+  noise_levels: [0.1, 0.5, 1.0]  # níveis de dificuldade
+
+log:
+  save_dir: "runs/"
+  log_interval: 10
