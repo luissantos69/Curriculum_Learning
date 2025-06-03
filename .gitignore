@@ -1,0 +1,9 @@
+# Ignore all csv files
+*.csv
+
+
+# Ignore all log files and virtual environment directories:
+._venv_cl
+__pycache__
+
+results
