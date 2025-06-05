@@ -15,6 +15,16 @@ def run_experiment_1():
    title = fr'./{config["case"]["name"]}/Training_Loss'
    plot_loss(loss['train'], loss['test'], config, title=title)
 
+
+def run_experiment_2():
+
+   config = get_config(r'.\base_config_2.yaml')
+   model = MLP(config['model']['hidden_dim'], config['model']['output_dim'])
+   state, loss = train(model, config)
+   eval(state, config)
+   title = fr'./{config["case"]["name"]}/Training_Loss'
+   plot_loss(loss['train'], loss['test'], config, title=title)
+
    
 
 def eval(state, config):   
