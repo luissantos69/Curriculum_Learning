@@ -13,19 +13,20 @@ class Curriculum:
         self.curriculum_level = 0  # pra que isso? 
         self.DM = DifficultyMeasurer(config)
         self.TS = TrainingSchedule(config)
-        self.scheduler = config['curriculum']['curriculum_schedule'] 
         self.scheduler_rule = config['curriculum']['curriculum_rule']
         self.n_levels = len(config['dataset']['noise_levels'])
-    
+        
     def update_rule(self, epoch):
 
         if self.scheduler_rule == 'linear':
             self.TS.linear_schedule(epoch)
         elif self.scheduler_rule == 'exponential':
-            raise NotImplementedError("Exponential schedule is not implemented yet.")
-            # self.TS.exponential_schedule(epoch)
+            self.TS.exponential_schedule(epoch)
         elif self.scheduler_rule == 'discrete':    
+            self.scheduler = self.config['curriculum']['params']['curriculum_schedule']
             self.TS.discrete_schedule(epoch, self.scheduler) 
+        else:
+            raise NotImplementedError("Exponential schedule is not implemented yet.")
 
 
 class TrainingSchedule:
@@ -51,6 +52,8 @@ class TrainingSchedule:
         noise_level = self.config['dataset']['noise_levels'][self.expertize]
         if self.DM.type == 'one_step':
             return self.DM.get_difficulty_OS(noise_level)
+        elif self.DM.type == 'baby_step':
+            return self.DM.get_difficulty_BS(noise_level)
         else:
             raise NotImplementedError(f"Difficulty measurement type {self.DM.type} is not implemented.")
     
@@ -73,10 +76,20 @@ class TrainingSchedule:
             
     # TODO -> implement exponential schedule
     def exponential_schedule(self, epoch):
-        pass
 
+        import numpy as np
+        t_end = self.config['curriculum']['params']['t_end']
+        initial_rate = self.config['curriculum']['params']['initial_rate']
+        a  = (np.log2(1) - np.log2(initial_rate)) * epoch / t_end
+        b  = np.log2(initial_rate)
 
-    
+        n_levels = len(self.config['dataset']['noise_levels'])
+        trial = np.exp2(a + b)
+        adjusted_trial = int(np.floor(trial * n_levels)) - 1
+
+        self.expertize = min(n_levels-1, adjusted_trial) # This is a placeholder, needs proper implementation
+        
+
 class DifficultyMeasurer():
     def __init__(self, config):
         self.config = config
@@ -104,3 +117,22 @@ class DifficultyMeasurer():
             return self.data[noise_level]
         else:
             raise ValueError(f"Noise level {noise_level} not found in data.")
+    
+
+    def get_difficulty_BS(self, noise_level):
+        """
+        Baby-step method to get the data for TS based on the noise 
+        level in a cumulative manner.
+        """
+        import numpy as np
+        noises = self.config['dataset']['noise_levels']
+        for ns in noises:
+            if ns == noises[0]:
+                data_ns = self.data[ns]
+            elif ns <= noise_level:
+                dict2 = self.data[ns]
+                data_ns = {k: np.vstack((data_ns[k], dict2[k])) for k in data_ns}
+            elif ns > noise_level:
+                break   
+
+        return data_ns
