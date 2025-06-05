@@ -9,13 +9,17 @@ training:
   seed: 42
 
 curriculum:
-  dm_type: "one_step"
+  dm_type: "one_pass"
   curriculum_schedule: 100
   curriculum_rule: 'linear'  # 'discrete' or 'linear'
+  params: 
+    curriculum_schedule: 1000  # step-size
+    t_end: 800
+    initial_rate: 0.25
 
 dataset:
   type: "synthetic_regression"
-  noise_levels: [0.01, 0.1, 0.5, 1.0]  # níveis de dificuldade
+  noise_levels: [0.01, 0.05, 0.1, 0.5]  # níveis de dificuldade
   # noise_levels: [1.0, 0.5, 0.1, 0.01]  # níveis de dificuldade
   num_samples: 100
 
