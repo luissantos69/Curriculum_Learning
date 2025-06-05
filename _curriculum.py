@@ -50,7 +50,7 @@ class TrainingSchedule:
     
     def get_data_for_expertize(self):
         noise_level = self.config['dataset']['noise_levels'][self.expertize]
-        if self.DM.type == 'one_step':
+        if self.DM.type == 'one_pass':
             return self.DM.get_difficulty_OS(noise_level)
         elif self.DM.type == 'baby_step':
             return self.DM.get_difficulty_BS(noise_level)
