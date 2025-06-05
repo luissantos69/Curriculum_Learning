@@ -1,5 +1,6 @@
 # Ignore all csv files
 *.csv
+*.ipynb
 
 
 # Ignore all log files and virtual environment directories:
