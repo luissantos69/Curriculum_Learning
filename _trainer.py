@@ -1,19 +1,36 @@
 from _curriculum import Curriculum
-from _train_step import train_step
 import jax
 import numpy as np
 
 def train(model, config):
     import flax
-    from _train_step import create_train_state
     import jax.numpy as jnp
+
+    if config['dataset']['type'] == 'synthetic_regression': 
+        from _train_step import train_step
+        from _train_step import create_train_state
+    elif config['dataset']['type'] == 'simple_ode':
+        from _train_step_DoN import create_train_state, train_step
+    else:
+        raise ValueError(f"Problem {config['dataset']['type']} defined wrong.") 
 
     CL = Curriculum(config)
 
     key = jax.random.PRNGKey(config['training']['seed'])
-    x = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][0])['x']
+    if config['dataset']['type'] == 'synthetic_regression': 
+        x = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][0])['x']
+        state = create_train_state(key, model, config['training']['learning_rate'], x)
+    
+    elif config['dataset']['type'] == 'simple_ode':
+        branch_dummy = jnp.empty(shape = (1, 100)) # (bs, sensors)
+        trunk_dummy = np.ones(shape = (1, 1)) # (bs, d)
+        dummy = (branch_dummy, trunk_dummy)
+        state = create_train_state(key,
+                                   branch_dummy, 
+                                   trunk_dummy,
+                                   config['training']['learning_rate'],
+                                   model)
 
-    state = create_train_state(key, model, config['training']['learning_rate'], x)
 
     model_fn = jax.jit(model.apply)
 
@@ -25,7 +42,7 @@ def train(model, config):
     # TODO: Refactor this to use the correct names 
     # TODO: Improve efficiency (don't recompute the dataset every time)
 
-    test_data = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][1])
+    test_data = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][-1])
     x_test, y_test = test_data['x'], test_data['y']
     
     for epoch in range(config['training']['num_epochs']):
@@ -35,16 +52,22 @@ def train(model, config):
 
         # Get the dataset for the current expertise level
         train_data = CL.TS.get_data_for_expertize()
-        x, y = train_data['x'], train_data['y']
+        X, y = train_data['x'], train_data['y']
 
-        # for _ in range(len(x) // config['training']['batch_size']):
+        if config['dataset']['type'] == 'simple_ode':
+            x, xt = X
+
         key_train = jax.random.PRNGKey(config['training']['seed'] + epoch)
         idx = jax.random.choice(key_train, len(x), (config['training']['batch_size'],))
-        batch = (x[idx], y[idx])
+        
+        if config['dataset']['type'] == 'simple_ode':
+            batch = ((x[idx], xt), y[idx])
+            
         _, state, loss = train_steper(state, model_fn, batch)
 
         if epoch % config['log']['log_interval'] == 0:
-            test_loss = jnp.mean((model_fn(state.params, x_test) - y_test) ** 2)
+            test_pred = model_fn({'params': state.params},x_test[0], x_test[1])
+            test_loss = jnp.mean((test_pred - y_test) ** 2)
             print_loss(epoch, CL.TS.expertize, loss, test_loss)
             train_losses.append(loss); test_losses.append(test_loss)
 

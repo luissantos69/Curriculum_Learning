@@ -1,5 +1,5 @@
-from _data import generate_data
-
+from _data import generate_data, get_data_ODE
+from _utils import concat_DoN_dirs
 
 # def get_dataset(curriculum_level, config):
 #     noise = config['dataset']['noise_levels'][curriculum_level]
@@ -50,7 +50,7 @@ class TrainingSchedule:
     
     def get_data_for_expertize(self):
         noise_level = self.config['dataset']['noise_levels'][self.expertize]
-        if self.DM.type == 'one_step':
+        if self.DM.type == 'one_pass':
             return self.DM.get_difficulty_OS(noise_level)
         elif self.DM.type == 'baby_step':
             return self.DM.get_difficulty_BS(noise_level)
@@ -100,8 +100,15 @@ class DifficultyMeasurer():
     def get_data(self):
         self.data = {}
         for noise in self.config['dataset']['noise_levels']:
-            x, y = generate_data(noise, self.config['dataset']['num_samples'])
+            if self.config['dataset']['type'] == 'synthetic_regression':
+                x, y = generate_data(noise, self.config['dataset']['num_samples'])
+            elif self.config['dataset']['type'] == 'simple_ode':
+                x, y = get_data_ODE(noise, self.config['dataset']['num_samples'])
+            else:
+                raise ValueError(f"Problem {self.config['dataset']['type']} defined wrong.")
+
             self.data[noise] = {'x':x, 'y':y}
+
         return self.data
     
     def sort_data(self):
@@ -118,7 +125,6 @@ class DifficultyMeasurer():
         else:
             raise ValueError(f"Noise level {noise_level} not found in data.")
     
-
     def get_difficulty_BS(self, noise_level):
         """
         Baby-step method to get the data for TS based on the noise 
@@ -130,9 +136,16 @@ class DifficultyMeasurer():
             if ns == noises[0]:
                 data_ns = self.data[ns]
             elif ns <= noise_level:
-                dict2 = self.data[ns]
-                data_ns = {k: np.vstack((data_ns[k], dict2[k])) for k in data_ns}
+                if self.config['dataset']['type'] == 'synthetic_regression':
+                    dict2 = self.data[ns]
+                    data_ns = {k: np.vstack((data_ns[k], dict2[k])) for k in data_ns}
+                elif self.config['dataset']['type'] == 'simple_ode':
+                    dict2 = self.data[ns]
+                    data_ns = concat_DoN_dirs(data_ns, dict2)
+
             elif ns > noise_level:
                 break   
 
         return data_ns
+    
+    

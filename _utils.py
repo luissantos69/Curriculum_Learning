@@ -59,3 +59,16 @@ def plot_preds_residuals(x, y, y_pred, title='Predictions_and_Residuals', save =
     if save:
         fig.savefig(fr'./{title}.png', dpi=300, bbox_inches='tight')
     plt.close()
+
+
+def concat_DoN_dirs(data_1, data_2):
+
+        s1, x1 = data_1['x']
+        u1 = data_1['y']
+        s2, x2 = data_2['x']
+        u2 = data_2['y']
+
+        concatenated_data = {'x': (np.concatenate((s1, s2), axis=0), x1),
+                             'y': np.concatenate((u1, u2), axis=0)}
+
+        return concatenated_data
