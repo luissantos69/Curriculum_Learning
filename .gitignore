@@ -7,7 +7,7 @@
 ._venv_cl
 __pycache__
 mf_data
-
+.vscode
 results 
 results_verify_schedulers 
 results_ode
