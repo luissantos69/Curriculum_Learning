@@ -4,12 +4,12 @@ model:
 
 training:
   batch_size: 32
-  num_epochs: 1000
+  num_epochs: 10000
   learning_rate: 0.001
   seed: 42
 
 curriculum:
-  dm_type: "baby_step"  # 'baby_step' or 'one_pass'
+  dm_type: "one_pass"  # 'baby_step' or 'one_pass'
   curriculum_rule: 'exponential'  # 'discrete' or 'linear'
   params: 
     curriculum_schedule: 1000  # step-size
@@ -25,7 +25,7 @@ dataset:
 
 log:
   save_dir: "results/"
-  log_interval: 50
+  log_interval: 100
 
 case: 
-  name: "baby_step_exponential_1"
+  name: "one_pass_exponential_1"
