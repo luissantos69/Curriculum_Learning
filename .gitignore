@@ -6,6 +6,7 @@
 # Ignore all log files and virtual environment directories:
 ._venv_cl
 __pycache__
+mf_data
 
 results 
 results_verify_schedulers 
