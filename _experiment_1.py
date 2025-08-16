@@ -214,6 +214,26 @@ def parametric_experiment_6():
          title = fr'./{config["case"]["name"]}/Training_Loss'
          plot_loss(loss['train'], loss['test'], config, title=title)
 
+def run_experiment_SPL_DON_1():
+   import jax 
+
+   config = get_config(r'.\base_config_SPL.yaml')
+
+   model_init_rng = jax.random.PRNGKey(0)
+   neurons = config['model']['hidden_dim']
+   layers = config['model']['layers']
+
+   branch_layers = [neurons] * layers
+   trunk_layers =  [neurons] * layers
+
+   model = DeepONet_MLP(branch_layers = branch_layers,
+                        trunk_layers = trunk_layers)
+                        
+   state, loss = train(model, config)
+   eval(state, config)
+   title = fr'./{config["case"]["name"]}/Training_Loss'
+   plot_loss(loss['train'], loss['test'], config, title=title)
+
 def eval(state, config):   
    noise_level = config['dataset']['noise_levels']
    case = config['case']['name']
