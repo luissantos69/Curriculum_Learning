@@ -31,6 +31,11 @@ def verify_config(config):
     cl_config = config['curriculum']
     dm_types = ['baby_step', 'one_pass']
 
+    # TODO -> make verification for teacher scheduler 
+    # ts_types = ['predefined', 'SPL']
+    # if predefined -> dm_types = ['baby_step', 'one_pass']
+    # if SPL -> dm_types = ['linear'] (implemented), to implement ('others')
+
     assert cl_config['dm_type'] in dm_types, f"Curriculum type must be one of {dm_types}."
 
     scheduler_rules = ['linear', 'discrete', 'exponential']
