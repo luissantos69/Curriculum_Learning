@@ -1,3 +1,4 @@
+from functools import partial
 from _config import get_config 
 from _model import MLP, DeepONet_MLP
 from _trainer import train
@@ -228,8 +229,10 @@ def run_experiment_SPL_DON_1():
 
    model = DeepONet_MLP(branch_layers = branch_layers,
                         trunk_layers = trunk_layers)
+   
+   model =  MLP(config['model']['hidden_dim'], config['model']['output_dim'])
                         
-   state, loss = train(model, config)
+   state, loss = partial(train, config=config)(model)
    eval(state, config)
    title = fr'./{config["case"]["name"]}/Training_Loss'
    plot_loss(loss['train'], loss['test'], config, title=title)
@@ -256,8 +259,8 @@ def eval(state, config):
          (x, xt), y = get_data_ODE(ns, 100)
          y_pred = state.apply_fn({'params': state.params}, x, xt)
          plot_preds_residuals(xt, y[0], y_pred[0], 
-                           title=fr'./{case}/pred_res_{ns}',
-                           save=True)
+                              title=fr'./{case}/pred_res_{ns}',
+                              save=True)
 
 
       # Calculate metrics
@@ -270,20 +273,20 @@ def eval(state, config):
       reg_plot(y.flatten(), y_pred.flatten(), 
                title=fr'./{case}/reg_plot_{ns}', save=True)
    
-      
-   with open(f'./{case}/metrics.txt', 'w') as f:
-      for ns in noise_level:
-         x, y = generate_data(ns, 100)
-         # Predict 
-         y_pred = state.apply_fn(state.params, x)
-         # Calculate metrics
-         mse = ((y - y_pred) ** 2).mean()
-         mape = (abs(y - y_pred) / y).mean() * 100
-         r2 = 1 - ((y - y_pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
-         print(f'Noise Level: {ns}, MSE: {mse:.4f}, MAPE: {mape:.2f}%, R²: {r2:.4f}')   
-         # create a file and save the metrics
-         f.write(f'Noise Level: {ns}, MSE: {mse:.4f}, MAPE: {mape:.2f}%, R²: {r2:.4f}')
-         f.write('\n')
+   if config['dataset']['type'] == 'synthetic_regression':
+      with open(f'./{case}/metrics.txt', 'w') as f:
+         for ns in noise_level:
+            x, y = generate_data(ns, 100)
+            # Predict 
+            y_pred = state.apply_fn(state.params, x)
+            # Calculate metrics
+            mse = ((y - y_pred) ** 2).mean()
+            mape = (abs(y - y_pred) / y).mean() * 100
+            r2 = 1 - ((y - y_pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+            print(f'Noise Level: {ns}, MSE: {mse:.4f}, MAPE: {mape:.2f}%, R²: {r2:.4f}')   
+            # create a file and save the metrics
+            f.write(f'Noise Level: {ns}, MSE: {mse:.4f}, MAPE: {mape:.2f}%, R²: {r2:.4f}')
+            f.write('\n')
          
             
          reg_plot(y, y_pred, 
