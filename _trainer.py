@@ -1,3 +1,4 @@
+from functools import partial
 from _curriculum import Curriculum
 import jax
 import numpy as np
@@ -7,26 +8,26 @@ def train(model, config):
     import jax.numpy as jnp
 
     if config['dataset']['type'] == 'synthetic_regression': 
-
         from _train_step import create_train_state
-        if config['curriculum']['dm_type'] == 'SPL':
+        if config['curriculum']['ts_type'] == 'SPL':
             from _train_step_SPL import SPL_train_step_DON as train_step
         else:
             from _train_step import train_step
         
     elif config['dataset']['type'] == 'simple_ode':
-
         from _train_step_DoN import create_train_state
-        if config['curriculum']['dm_type'] == 'SPL':
+        if config['curriculum']['ts_type'] == 'SPL':
             from _train_step_SPL import SPL_train_step_DON as train_step
         else:
             from _train_step_DoN import train_step
 
     else:
-        raise ValueError(f"Problem {config['dataset']['type']} defined wrong.") 
+        raise ValueError(f"Problem {config['dataset']['type']} is not supported.") 
 
+    print('Initializing Curriculum Learning object...')
     CL = Curriculum(config)
 
+    print('Initializing training state...')
     key = jax.random.PRNGKey(config['training']['seed'])
     if config['dataset']['type'] == 'synthetic_regression': 
         x = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][0])['x']
@@ -44,14 +45,16 @@ def train(model, config):
 
 
     model_fn = jax.jit(model.apply)
-
-    train_steper = jax.jit(train_step, static_argnums=1)
-
-    # cl_scheduler = config['curriculum']['curriculum_schedule']
+    train_step = partial(train_step, config=config)
+    train_steper = jax.jit(train_step,
+                           static_argnames=("apply_fn",)
+                           )
+    
     train_losses, test_losses = [], []
 
     # Data savers in case of SPL:
-    if config['curriculum']['dm_type'] == 'SPL':
+    if config['curriculum']['ts_type'] == 'SPL':
+        # TODO -> I'm not using this now, but I'll need it later
         TRAINING_IDS = []
         Gloss, Lloss = [], []
         preds_loc = []
@@ -79,25 +82,31 @@ def train(model, config):
         
         if config['dataset']['type'] == 'simple_ode':
             batch = ((x[idx], xt), y[idx])
+        
+        if config['dataset']['type'] == 'synthetic_regression':
+            batch = (X[idx], y[idx])
             
-        if config['curriculum']['dm_type'] == 'SPL': 
+        if config['curriculum']['ts_type'] == 'SPL': 
+            # Just in case:
             # params, state, loss, local_loss, lambda_t, v_star, ids, preds_local = \
             _, state, loss, _, lambda_t, _, _, _ = \
                 train_steper(state=state,
                              apply_fn=model_fn,
                              batch=batch,
-                             iteraction=epoch)
+                             iteration=epoch)
         else:
             _, state, loss = train_steper(state, model_fn, batch)
 
         if epoch % config['log']['log_interval'] == 0:
-            # TODO  -> Verificar se isso está correto, pois acredito que
-            # não deveria funcionar para MLP case!
-            test_pred = model_fn({'params': state.params}, x_test[0], x_test[1])
+            if config['curriculum']['is_don']:
+                test_pred = model_fn({'params': state.params}, 
+                                     x_test[0], x_test[1])
+            else:
+                test_pred = model_fn(state.params, x_test)
             test_loss = jnp.mean((test_pred - y_test) ** 2)
             print_loss(epoch, CL.TS.expertize, loss, test_loss)
 
-            if config['curriculum']['dm_type'] == 'SPL':
+            if config['curriculum']['ts_type'] == 'SPL':
                 # TODO -> remove after verification!
                 print_loss(epoch, lambda_t, loss, test_loss)
                 print_loss(epoch, CL.TS.expertize, loss, test_loss)
