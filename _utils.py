@@ -1,3 +1,4 @@
+import re
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -60,6 +61,39 @@ def plot_preds_residuals(x, y, y_pred, title='Predictions_and_Residuals', save =
         fig.savefig(fr'./{title}.png', dpi=300, bbox_inches='tight')
     plt.close()
 
+
+def plot_expectogram(IDS: list, N_EPOCHS: int, N_SAMPLES: int):
+    """ 
+    Method to plot the expectogram considering the selected samples over iterations.
+    Args:
+        IDS (list): List of selected sample IDs for each iteration.
+        N_EPOCHS (int): Total number of training epochs.
+        N_SAMPLES (int): Total number of samples.
+    Returns:
+        fig: The figure object containing the expectogram plot.
+    """
+    selected_ids_per_iter = np.zeros((N_EPOCHS, N_SAMPLES), dtype=np.int32)
+
+    # make 1 if the id was used in the correspond iter:
+    for i, ids in enumerate(IDS):
+        selected_ids_per_iter[i, ids] = 1
+
+    # make a binary heatmap so we can visualize the selected samples over iterations
+    fig = plt.figure(figsize=(10, 5))
+    plt.imshow(selected_ids_per_iter, aspect='auto', cmap='binary')
+    plt.xticks(ticks=np.arange(0, N_SAMPLES, 1))
+    plt.xticks(rotation=90)
+    # Dont show x tick labels
+    plt.xticks(ticks=np.arange(0, N_SAMPLES, 1), labels=[])
+    plt.yticks(ticks=np.arange(0, N_EPOCHS, 50))
+    plt.colorbar(label='Selected')
+    plt.ylim(1000, 0)
+    plt.xlabel('Sample ID')
+    plt.ylabel('Iteration')
+    plt.title('Selected Samples per Iteration')
+    plt.grid(alpha = 0.5)
+
+    return fig
 
 def concat_DoN_dirs(data_1, data_2):
 
