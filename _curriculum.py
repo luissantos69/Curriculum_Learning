@@ -74,7 +74,6 @@ class TrainingSchedule:
         factor = epoch // step_size
         self.expertize = min(factor, len_noises - 1)
             
-    # TODO -> implement exponential schedule
     def exponential_schedule(self, epoch):
 
         import numpy as np
