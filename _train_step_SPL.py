@@ -52,7 +52,13 @@ def SPL_train_step_DON(state: TrainState,
     """
     # TODO -> Make IS_DON, N_SAMPLES, N_EPOCHS - global 
     IS_DON = config['curriculum']['is_don']
-    y_pred_g = apply_fn({'params': state.params}, batch[0][0], batch[0][1]) 
+    if IS_DON:
+        y_pred_g = apply_fn({'params': state.params}, 
+                            batch[0][0], 
+                            batch[0][1]) 
+    else: 
+        y_pred_g = apply_fn(state.params, batch[0])
+
     # TODO -> put is_don in the config file 
     loss_vector = get_loss_vector(batch[1], 
                                   y_pred_g, 
@@ -62,10 +68,13 @@ def SPL_train_step_DON(state: TrainState,
     lambda_t = update_expertise(iteration, config)
     ids = jnp.argsort(loss_vector)
     ## Get v_star already  considering the sorted loss:
-    v_star = get_vstar(loss_vector[ids], lambda_t)
+    v_star = get_vstar(loss_vector[ids], lambda_t, config)
         
     # Compute local update of w considering easiest samples:
-    batchNew = ((batch[0][0][ids], batch[0][1]), batch[1][ids])
+    if IS_DON:
+        batchNew = ((batch[0][0][ids], batch[0][1]), batch[1][ids])
+    else:
+        batchNew = (batch[0][ids], batch[1][ids])
 
     local_loss, grads = jax.value_and_grad(loss_fn)(state.params, 
                                                     apply_fn, 
@@ -73,8 +82,12 @@ def SPL_train_step_DON(state: TrainState,
                                                     v_star=v_star,
                                                     is_don=IS_DON) 
 
-    y_preds_local = apply_fn({'params': state.params}, batchNew[0][0], batchNew[0][1])
 
+    if IS_DON:
+        y_preds_local = apply_fn({'params': state.params}, batchNew[0][0], batchNew[0][1])
+    else:
+        y_preds_local = apply_fn(state.params, batchNew[0])
+        
     state = state.apply_gradients(grads=grads)
     new_params = state.params
     global_loss = jnp.mean(loss_vector)
@@ -107,7 +120,7 @@ def update_expertise(iter, config):
     """
 
     expertise_0 = config['curriculum']['params']['expertise_0']
-    FINAL_PERCENT = config['curriculum']['final_percent']
+    FINAL_PERCENT = config['curriculum']['params']['final_percent']
     n_samples = config['dataset']['num_samples']
     n_epochs = config['training']['num_epochs']
     lambda_t = expertise_0 + iter * (n_samples - expertise_0) 
@@ -118,8 +131,7 @@ def update_expertise(iter, config):
 
 def get_vstar(loss_vector, expertise, config):
     """
-        Compute the v_star vector based on the loss vector and expertise.
-    """
+        Compute the v_star vector based on the loss vector and expertise."""
     # TODO -> The next line is dependent on the v_star definition method, adjust it!
     # Este é um caso (linear, mas deve ser generalizado)
     v_star = jnp.ones_like(loss_vector) - loss_vector / (expertise + 1e-8)
