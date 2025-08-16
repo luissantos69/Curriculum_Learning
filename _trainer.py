@@ -7,10 +7,21 @@ def train(model, config):
     import jax.numpy as jnp
 
     if config['dataset']['type'] == 'synthetic_regression': 
-        from _train_step import train_step
+
         from _train_step import create_train_state
+        if config['curriculum']['dm_type'] == 'SPL':
+            from _train_step_SPL import SPL_train_step_DON as train_step
+        else:
+            from _train_step import train_step
+        
     elif config['dataset']['type'] == 'simple_ode':
-        from _train_step_DoN import create_train_state, train_step
+
+        from _train_step_DoN import create_train_state
+        if config['curriculum']['dm_type'] == 'SPL':
+            from _train_step_SPL import SPL_train_step_DON as train_step
+        else:
+            from _train_step_DoN import train_step
+
     else:
         raise ValueError(f"Problem {config['dataset']['type']} defined wrong.") 
 
@@ -39,6 +50,12 @@ def train(model, config):
     # cl_scheduler = config['curriculum']['curriculum_schedule']
     train_losses, test_losses = [], []
 
+    # Data savers in case of SPL:
+    if config['curriculum']['dm_type'] == 'SPL':
+        TRAINING_IDS = []
+        Gloss, Lloss = [], []
+        preds_loc = []
+
     # TODO: Refactor this to use the correct names 
     # TODO: Improve efficiency (don't recompute the dataset every time)
 
@@ -63,12 +80,28 @@ def train(model, config):
         if config['dataset']['type'] == 'simple_ode':
             batch = ((x[idx], xt), y[idx])
             
-        _, state, loss = train_steper(state, model_fn, batch)
+        if config['curriculum']['dm_type'] == 'SPL': 
+            # params, state, loss, local_loss, lambda_t, v_star, ids, preds_local = \
+            _, state, loss, _, lambda_t, _, _, _ = \
+                train_steper(state=state,
+                             apply_fn=model_fn,
+                             batch=batch,
+                             iteraction=epoch)
+        else:
+            _, state, loss = train_steper(state, model_fn, batch)
 
         if epoch % config['log']['log_interval'] == 0:
-            test_pred = model_fn({'params': state.params},x_test[0], x_test[1])
+            # TODO  -> Verificar se isso está correto, pois acredito que
+            # não deveria funcionar para MLP case!
+            test_pred = model_fn({'params': state.params}, x_test[0], x_test[1])
             test_loss = jnp.mean((test_pred - y_test) ** 2)
             print_loss(epoch, CL.TS.expertize, loss, test_loss)
+
+            if config['curriculum']['dm_type'] == 'SPL':
+                # TODO -> remove after verification!
+                print_loss(epoch, lambda_t, loss, test_loss)
+                print_loss(epoch, CL.TS.expertize, loss, test_loss)
+
             train_losses.append(loss); test_losses.append(test_loss)
 
     return state, {'train': train_losses, 'test': test_losses}
