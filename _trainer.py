@@ -2,6 +2,7 @@ from functools import partial
 from _curriculum import Curriculum
 import jax
 import numpy as np
+from _data import get_test_data
 
 def train(model, config):
     import flax
@@ -45,7 +46,9 @@ def train(model, config):
 
 
     model_fn = jax.jit(model.apply)
-    train_step = partial(train_step, config=config)
+    if config['curriculum']['ts_type'] == 'SPL':
+        # If SPL, we need to pass the config to the train step
+        train_step = partial(train_step, config=config)
     train_steper = jax.jit(train_step,
                            static_argnames=("apply_fn",)
                            )
@@ -62,7 +65,16 @@ def train(model, config):
     # TODO: Refactor this to use the correct names 
     # TODO: Improve efficiency (don't recompute the dataset every time)
 
-    test_data = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][-1])
+    # test_data = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][-1])
+    if config['dataset']['num_samples'] is list:
+        test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
+                                num_samples=config['dataset']['num_samples'][-1]
+                                )
+    else:
+        test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
+                                   num_samples=config['dataset']['num_samples']
+                                   )
+        
     x_test, y_test = test_data['x'], test_data['y']
     
     for epoch in range(config['training']['num_epochs']):
