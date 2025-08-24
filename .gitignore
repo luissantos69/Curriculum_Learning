@@ -2,7 +2,7 @@
 *.csv
 *.ipynb
 *.xlsx
-
+*.npz
 
 # Ignore all log files and virtual environment directories:
 ._venv_cl
