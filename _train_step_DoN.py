@@ -19,7 +19,7 @@ def create_train_state(rng: jax.random.PRNGKey,
                            branch_dummy, 
                            trunk_dummy)
     
-    optimizer = optax.adamw(learning_rate = 0.0001)
+    optimizer = optax.adamw(learning_rate = lr)
     params = variables.pop("params")
     state = TrainState.create(
         apply_fn=model.apply,
