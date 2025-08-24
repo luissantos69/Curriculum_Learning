@@ -1,3 +1,4 @@
+from encodings.punycode import T
 import jax.numpy as jnp 
 import numpy as np 
 import os
@@ -11,10 +12,39 @@ def generate_data(noise_level, num_samples=1000):
     return jnp.array(x), jnp.array(y)
 
 
-def get_data_ODE(level, num_samples = 1000):
-    level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_1_h_0_1.npz'
-    level_2 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_05_h_0_1.npz'
-    level_3 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_01_h_0_1.npz'
+# def get_data_ODE(level, num_samples = 1000):
+
+#     "old version for load data... use the new one below"
+
+#     level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_1_h_0_1.npz'
+#     level_2 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_05_h_0_1.npz'
+#     level_3 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_01_h_0_1.npz'
+
+#     if level == 1:
+#         lf_data = np.load(os.path.join(level_1))
+#     elif level == 2:
+#         lf_data = np.load(os.path.join(level_2))
+#     elif level == 3:
+#         lf_data = np.load(os.path.join(level_3))
+#     else:
+#         raise ValueError()
+
+#     x = lf_data['X_train'][0].reshape(-1,1)
+#     u = lf_data['U_train'][:num_samples]
+#     s = lf_data['S_train'][:num_samples]
+
+#     return (jnp.array(s), jnp.array(x)), jnp.array(u)
+
+def get_data_ODE(level, num_samples = 1000, test = False):
+    level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_5.npz'
+    level_2 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_10.npz'
+    level_3 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_50.npz'
+    level_4 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_100.npz'
+
+    if type(num_samples) is not list:
+        num_samples = 4 * [num_samples]
+    
+    num_samples = num_samples[level - 1]  # Adjusting to the level
 
     if level == 1:
         lf_data = np.load(os.path.join(level_1))
@@ -22,11 +52,22 @@ def get_data_ODE(level, num_samples = 1000):
         lf_data = np.load(os.path.join(level_2))
     elif level == 3:
         lf_data = np.load(os.path.join(level_3))
+    elif level == 4:
+        lf_data = np.load(os.path.join(level_4))
     else:
         raise ValueError()
-
-    x = lf_data['X_train'][0].reshape(-1,1)
-    u = lf_data['U_train'][:num_samples]
-    s = lf_data['S_train'][:num_samples]
+    # np.savez(f'New_GRF_Euler_lf_0_1_Npts_100.npz', X_points=X_points, S_samples=S_samples, U_sol=U_sol)
+    if test:
+        x = lf_data['X_points'].reshape(-1, 1)
+        u = lf_data['U_sol'][num_samples:]
+        s = lf_data['S_samples'][num_samples:]
+    else:
+        x = lf_data['X_points'].reshape(-1, 1)
+        u = lf_data['U_sol'][:num_samples]
+        s = lf_data['S_samples'][:num_samples]
 
     return (jnp.array(s), jnp.array(x)), jnp.array(u)
+
+def get_test_data(noise_level, num_samples):
+    x, y = get_data_ODE(noise_level, num_samples, test=True)
+    return {'x': x, 'y': y}
