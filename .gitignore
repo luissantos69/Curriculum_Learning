@@ -1,6 +1,7 @@
 # Ignore all csv files
 *.csv
 *.ipynb
+*.xlsx
 
 
 # Ignore all log files and virtual environment directories:
@@ -11,3 +12,4 @@ mf_data
 results 
 results_verify_schedulers 
 results_ode
+experiment_2
