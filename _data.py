@@ -1,4 +1,3 @@
-from encodings.punycode import T
 import jax.numpy as jnp 
 import numpy as np 
 import os
@@ -12,28 +11,20 @@ def generate_data(noise_level, num_samples=1000):
     return jnp.array(x), jnp.array(y)
 
 
-# def get_data_ODE(level, num_samples = 1000):
+def get_data(name, noise_level, num_samples = 1000, test = False):
+    
+    if name == 'simple_ode':
+        return get_data_ODE(noise_level, num_samples, test)
+    if name == 'simple_ode_spl':
+        return get_data_ODE_spl(noise_level, num_samples, test)
+    elif name == 'darcy':
+        return get_data_Darcy(noise_level, num_samples, test)
+    elif name == 'synthetic_regression':
+        x, y = generate_data(noise_level, num_samples)
+        return {'x': x, 'y': y}
+    else:
+        raise ValueError(f"Dataset {name} not recognized.")
 
-#     "old version for load data... use the new one below"
-
-#     level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_1_h_0_1.npz'
-#     level_2 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_05_h_0_1.npz'
-#     level_3 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data\GRF_Euler_lf_0_01_h_0_1.npz'
-
-#     if level == 1:
-#         lf_data = np.load(os.path.join(level_1))
-#     elif level == 2:
-#         lf_data = np.load(os.path.join(level_2))
-#     elif level == 3:
-#         lf_data = np.load(os.path.join(level_3))
-#     else:
-#         raise ValueError()
-
-#     x = lf_data['X_train'][0].reshape(-1,1)
-#     u = lf_data['U_train'][:num_samples]
-#     s = lf_data['S_train'][:num_samples]
-
-#     return (jnp.array(s), jnp.array(x)), jnp.array(u)
 
 def get_data_ODE(level, num_samples = 1000, test = False):
     level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_5.npz'
@@ -68,9 +59,11 @@ def get_data_ODE(level, num_samples = 1000, test = False):
 
     return (jnp.array(s), jnp.array(x)), jnp.array(u)
 
+
 def get_test_data(noise_level, num_samples):
     x, y = get_data_ODE(noise_level, num_samples, test=True)
     return {'x': x, 'y': y}
+
 
 def get_data_ODE_spl(level, num_samples=1000, test=False):
     train_path = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_100_SPL_train.npz'
@@ -85,7 +78,8 @@ def get_data_ODE_spl(level, num_samples=1000, test=False):
     x = lf_data['X_points'].reshape(-1, 1)
     u = lf_data['U_sol'][:num_samples]
 
-    return {'s': s, 'x': x, 'u': u}
+    # return {'s': s, 'x': x, 'u': u}
+    return ()
 
 
 def get_data_Darcy(level, num_samples = 1000, test = False):
@@ -103,16 +97,16 @@ def get_data_Darcy(level, num_samples = 1000, test = False):
     
     num_samples = num_samples[level - 1]  # Adjusting to the level
 
-    if level == 1:
-        s = k_data['k_001']
+    if level == 3:
+        s = k_data['ks_001']
         u = u_data['usol_001']
 
     elif level == 2:
-        s = k_data['k_005']
-        u = u_data['usol_005']
+        s = k_data['ks_005']
+        u = u_data['usol_ks_005']
 
-    elif level == 3:
-        s = k_data['k_01']
+    elif level == 1:
+        s = k_data['ks_01']
         u = u_data['usol_01']
     else:
         raise ValueError()
