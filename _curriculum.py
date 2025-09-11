@@ -1,4 +1,4 @@
-from _data import generate_data, get_data_ODE
+from _data import get_data as load_data
 from _utils import concat_DoN_dirs
 
 # def get_dataset(curriculum_level, config):
@@ -99,14 +99,19 @@ class DifficultyMeasurer():
     def get_data(self):
         self.data = {}
         for noise in self.config['dataset']['noise_levels']:
-            if self.config['dataset']['type'] == 'synthetic_regression':
-                x, y = generate_data(noise, self.config['dataset']['num_samples'])
-            elif self.config['dataset']['type'] == 'simple_ode':
-                x, y = get_data_ODE(noise, self.config['dataset']['num_samples'])
-            else:
-                raise ValueError(f"Problem {self.config['dataset']['type']} defined wrong.")
-
-            self.data[noise] = {'x':x, 'y':y}
+            # if self.config['dataset']['type'] == 'synthetic_regression':
+            #     x, y = generate_data(noise, self.config['dataset']['num_samples'])
+            # elif self.config['dataset']['type'] == 'simple_ode':
+            #     x, y = get_data_ODE(noise, self.config['dataset']['num_samples'])
+            # else:
+            #     raise ValueError(f"Problem {self.config['dataset']['type']} defined wrong.")
+            data_ = load_data(name=self.config['dataset']['type'], 
+                              noise_level=noise, 
+                              num_samples=self.config['dataset']['num_samples'], 
+                              )
+            (x, xt), y = data_
+            
+            self.data[noise] = {'x':x, 'xt':xt, 'y':y}
 
         return self.data
     
