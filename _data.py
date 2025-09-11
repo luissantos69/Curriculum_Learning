@@ -71,3 +71,59 @@ def get_data_ODE(level, num_samples = 1000, test = False):
 def get_test_data(noise_level, num_samples):
     x, y = get_data_ODE(noise_level, num_samples, test=True)
     return {'x': x, 'y': y}
+
+def get_data_ODE_spl(level, num_samples=1000, test=False):
+    train_path = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_100_SPL_train.npz'
+    test_path = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_100_SPL_test.npz'
+
+    if test:
+        lf_data = np.load(os.path.join(test_path))
+    else:
+        lf_data = np.load(os.path.join(train_path))
+
+    s = lf_data['S_samples'][:num_samples]
+    x = lf_data['X_points'].reshape(-1, 1)
+    u = lf_data['U_sol'][:num_samples]
+
+    return {'s': s, 'x': x, 'u': u}
+
+
+def get_data_Darcy(level, num_samples = 1000, test = False):
+    k_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\k_fields_3_100_001_005_01.npz'
+    u_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\u_solutions_3_100_001_005_01.npz'
+
+    k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
+    u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
+
+    x = k_data['x']
+    
+
+    if type(num_samples) is not list:
+        num_samples = 3 * [num_samples]
+    
+    num_samples = num_samples[level - 1]  # Adjusting to the level
+
+    if level == 1:
+        s = k_data['k_001']
+        u = u_data['usol_001']
+
+    elif level == 2:
+        s = k_data['k_005']
+        u = u_data['usol_005']
+
+    elif level == 3:
+        s = k_data['k_01']
+        u = u_data['usol_01']
+    else:
+        raise ValueError()
+
+    if test:
+        x = x.reshape(-1, 1)
+        s = s[num_samples:]
+        u = u[num_samples:]
+    else:
+        x = x.reshape(-1, 1)
+        s = s[:num_samples]
+        u = u[:num_samples]
+
+    return (jnp.array(s), jnp.array(x)), jnp.array(u)
