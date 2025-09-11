@@ -41,6 +41,7 @@ def SPL_train_step_DON(state: TrainState,
                        apply_fn, 
                        batch, 
                        iteration, 
+                       batch_idx, loss_memory,
                        config):
     """ 
     Perform a training step for the DoN model using SPL CL. 
@@ -49,8 +50,7 @@ def SPL_train_step_DON(state: TrainState,
         apply_fn: The model's apply function.
         batch: The input batch of data.
         iteration: The current training iteration.
-    """
-    # TODO -> Make IS_DON, N_SAMPLES, N_EPOCHS - global 
+    """ 
     IS_DON = config['curriculum']['is_don']
     if IS_DON:
         y_pred_g = apply_fn({'params': state.params}, 
@@ -59,39 +59,45 @@ def SPL_train_step_DON(state: TrainState,
     else: 
         y_pred_g = apply_fn(state.params, batch[0])
 
-    # TODO -> put is_don in the config file 
+    # Compute the local (mini-batch) loss vector 
     loss_vector = get_loss_vector(batch[1], 
                                   y_pred_g, 
                                   is_don=IS_DON)
+    
+    # Update the global loss memory using moving average scheme:
+    beta = config['curriculum']['params'].get('moving_average', 0.9)
+    old_mem = loss_memory[batch_idx]
+    new_mem = jnp.where(
+        jnp.isinf(old_mem),
+        loss_vector,
+        beta * old_mem + (1 - beta) * loss_vector
+    )
 
-    # Required terms for SPL:
+    loss_memory = loss_memory.at[batch_idx].set(new_mem)
+
+    # Compute the importance weights for the mini-batch
     lambda_t = update_expertise(iteration, config)
-    ids = jnp.argsort(loss_vector)
-    ## Get v_star already  considering the sorted loss:
-    v_star = get_vstar(loss_vector[ids], lambda_t, config)
-        
-    # Compute local update of w considering easiest samples:
-    if IS_DON:
-        batchNew = ((batch[0][0][ids], batch[0][1]), batch[1][ids])
-    else:
-        batchNew = (batch[0][ids], batch[1][ids])
+    v_batch = jnp.clip(1.0 - loss_memory[batch_idx] / lambda_t, 
+                       a_min=0.0
+                    ) 
+    # if loss_memory[batch_idx] > lambda_t: v_batch = 0.
+    v_batch = jnp.where(loss_vector > lambda_t, 0.0, v_batch)
 
-    local_loss, grads = jax.value_and_grad(loss_fn)(state.params, 
-                                                    apply_fn, 
-                                                    batchNew, 
-                                                    v_star=v_star,
-                                                    is_don=IS_DON) 
-
-
-    if IS_DON:
-        y_preds_local = apply_fn({'params': state.params}, batchNew[0][0], batchNew[0][1])
-    else:
-        y_preds_local = apply_fn(state.params, batchNew[0])
-        
+    # Compute weighted loss for the mini-batch and gradients:
+    L_mod = jnp.mean(v_batch * loss_vector)
+    grads = jax.grad(lambda p: jnp.mean(loss_fn(p, 
+                                                apply_fn, 
+                                                batch,
+                                                v_batch, 
+                                                is_don=IS_DON)))(state.params)
+    
+    # Apply gradients to update the model parameters:   
     state = state.apply_gradients(grads=grads)
     new_params = state.params
-    global_loss = jnp.mean(loss_vector)
-    return new_params, state, global_loss, local_loss, lambda_t, v_star, ids, [batchNew[0], y_preds_local]
+
+    return new_params, state, \
+        loss_memory, L_mod, lambda_t, \
+        v_batch, batch_idx, [batch[0], batch[1]]
 
 
 def get_loss_vector(y_true, y_pred, is_don=False):
@@ -118,14 +124,23 @@ def update_expertise(iter, config):
     """
         Update the expertise vector based on the loss vector and v_star.
     """
-
-    expertise_0 = config['curriculum']['params']['expertise_0']
-    FINAL_PERCENT = config['curriculum']['params']['final_percent']
     n_samples = config['dataset']['num_samples']
-    n_epochs = config['training']['num_epochs']
-    lambda_t = expertise_0 + iter * (n_samples - expertise_0) 
-    lambda_t = lambda_t / (FINAL_PERCENT*n_epochs) 
-    lambda_t = jnp.minimum(100., lambda_t)
+    exp_0 = config['curriculum']['params']['expertise_0']
+    T_g = config['curriculum']['params']['final_percent']
+    lambda_evolution = config['curriculum']['params'].get('lambda_evolution', 'linear')
+
+    if lambda_evolution == 'linear':
+        lambda_t = exp_0 + iter * (1-exp_0)/T_g 
+    elif lambda_evolution == 'exponential':
+        lambda_t = exp_0 * (1 - iter / T_g)
+    elif lambda_evolution == 'root-p':
+        p = config['curriculum']['params'].get('p', 2)
+        lambda_t = jnp.sqrt(exp_0**p + (1-exp_0**p)*iter/T_g) 
+    else:
+        raise ValueError(f"Unknown lambda_evolution: {lambda_evolution}")
+
+    lambda_t = jnp.minimum(1., lambda_t)
+
     return lambda_t
 
 
