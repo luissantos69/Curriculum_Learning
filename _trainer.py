@@ -1,8 +1,10 @@
 from functools import partial
+from operator import ge
+from time import time
 from _curriculum import Curriculum
 import jax
 import numpy as np
-from _data import get_test_data
+from _data import get_test_data, get_data_ODE_spl
 
 def train(model, config):
     import flax
@@ -38,12 +40,14 @@ def train(model, config):
         branch_dummy = jnp.empty(shape = (1, 100)) # (bs, sensors)
         trunk_dummy = np.ones(shape = (1, 1)) # (bs, d)
         dummy = (branch_dummy, trunk_dummy)
-        state = create_train_state(key,
-                                   branch_dummy, 
-                                   trunk_dummy,
-                                   config['training']['learning_rate'],
-                                   model)
-
+        if config['training']['state'] is None:
+            state = create_train_state(key,
+                                    branch_dummy, 
+                                    trunk_dummy,
+                                    config['training']['learning_rate'],
+                                    model)
+        else: 
+            state = config['training']['state']
 
     model_fn = jax.jit(model.apply)
     if config['curriculum']['ts_type'] == 'SPL':
@@ -61,30 +65,49 @@ def train(model, config):
         TRAINING_IDS = []
         Gloss, Lloss = [], []
         preds_loc = []
+        
 
     # TODO: Refactor this to use the correct names 
     # TODO: Improve efficiency (don't recompute the dataset every time)
 
     # test_data = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][-1])
-    if config['dataset']['num_samples'] is list:
-        test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
-                                num_samples=config['dataset']['num_samples'][-1]
-                                )
+    if config['curriculum']['ts_type'] == 'SPL':
+        test_data = get_data_ODE_spl(0, config['dataset']['num_samples'], test=True)
+        x_test, y_test = ((test_data['s'], test_data['x']), test_data['u'])
     else:
-        test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
-                                   num_samples=config['dataset']['num_samples']
-                                   )
-        
-    x_test, y_test = test_data['x'], test_data['y']
+        if config['dataset']['num_samples'] is list:
+            test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
+                                    num_samples=config['dataset']['num_samples'][-1]
+                                    )
+        else:
+            test_data = get_test_data(noise_level=config['dataset']['noise_levels'][-1],
+                                    num_samples=config['dataset']['num_samples']
+                                    )
+            
+        x_test, y_test = test_data['x'], test_data['y']
+
     
+    if config['curriculum']['ts_type'] == 'SPL':
+        train_data = get_data_ODE_spl(0, config['dataset']['num_samples'], 
+                                      test=False)
+        x_train, xt_train, y_train = train_data['s'], train_data.get('x', None), train_data['u']
+
+    N = config['dataset']['num_samples']  # número de amostras no dataset
+    loss_memory = jnp.full((N,), jnp.inf)
+    v_memory = jnp.zeros((N,))
+    V_MEM = []
+
     for epoch in range(config['training']['num_epochs']):
 
         # Update the curriculum level (model's expertise) based on the epoch
         CL.update_rule(epoch)
 
         # Get the dataset for the current expertise level
-        train_data = CL.TS.get_data_for_expertize()
-        X, y = train_data['x'], train_data['y']
+        if config['curriculum']['ts_type'] == 'SPL':
+            X, y = ((x_train, xt_train), y_train)
+        else:
+            train_data = CL.TS.get_data_for_expertize()
+            X, y = train_data['x'], train_data['y']
 
         if config['dataset']['type'] == 'simple_ode':
             x, xt = X
@@ -97,35 +120,44 @@ def train(model, config):
         
         if config['dataset']['type'] == 'synthetic_regression':
             batch = (X[idx], y[idx])
-            
+        
+        
+        tic = time()
         if config['curriculum']['ts_type'] == 'SPL': 
             # Just in case:
             # params, state, loss, local_loss, lambda_t, v_star, ids, preds_local = \
-            _, state, loss, _, lambda_t, _, _, _ = \
+            _, state, loss_memory, loss, lambda_t, v_batch, _, _ = \
                 train_steper(state=state,
                              apply_fn=model_fn,
                              batch=batch,
-                             iteration=epoch)
+                             iteration=epoch,
+                             batch_idx=idx,
+                             loss_memory=loss_memory)
         else:
             _, state, loss = train_steper(state, model_fn, batch)
 
+        tac_ = time()
+        tac = tac_ - tic
         if epoch % config['log']['log_interval'] == 0:
+            print(f'time per epoch: {tac:.4f} seconds')
             if config['curriculum']['is_don']:
                 test_pred = model_fn({'params': state.params}, 
                                      x_test[0], x_test[1])
             else:
                 test_pred = model_fn(state.params, x_test)
             test_loss = jnp.mean((test_pred - y_test) ** 2)
-            print_loss(epoch, CL.TS.expertize, loss, test_loss)
+            # print_loss(epoch, CL.TS.expertize, loss, test_loss)
 
             if config['curriculum']['ts_type'] == 'SPL':
                 # TODO -> remove after verification!
-                print_loss(epoch, lambda_t, loss, test_loss)
-                print_loss(epoch, CL.TS.expertize, loss, test_loss)
+                v_memory = v_memory.at[idx].set(v_batch)
+                print_loss(epoch, lambda_t, jnp.mean(loss_memory**2), test_loss)
+                # print_loss(epoch, CL.TS.expertize, loss, test_loss)
+                V_MEM.append(v_memory)
 
-            train_losses.append(loss); test_losses.append(test_loss)
+            train_losses.append(loss_memory); test_losses.append(test_loss)
 
-    return state, {'train': train_losses, 'test': test_losses}
+    return state, {'train': train_losses, 'test': test_losses, 'v_memory': V_MEM}
 
 
 def print_loss(epoch, CL, loss, test_loss):
