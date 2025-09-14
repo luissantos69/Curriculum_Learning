@@ -92,9 +92,11 @@ class TrainingSchedule:
 class DifficultyMeasurer():
     def __init__(self, config):
         self.config = config
+        self.core_data = None
         self.data = self.get_data() 
         self.sorted_data = self.sort_data()
         self.type = config['curriculum']['dm_type']
+
 
     def get_data(self):
         self.data = {}
@@ -105,16 +107,34 @@ class DifficultyMeasurer():
             #     x, y = get_data_ODE(noise, self.config['dataset']['num_samples'])
             # else:
             #     raise ValueError(f"Problem {self.config['dataset']['type']} defined wrong.")
-            data_ = load_data(name=self.config['dataset']['type'], 
-                              noise_level=noise, 
-                              num_samples=self.config['dataset']['num_samples'], 
-                              )
+            if self.config['dataset']['type'] == 'heat':
+                if self.core_data is None:
+                    self.core_data = self.core_data_heat()
+                data_ = load_data(name=self.config['dataset']['type'], 
+                                noise_level=noise, 
+                                num_samples=self.config['dataset']['num_samples'], 
+                                core_data=self.core_data
+                                )
+            else:
+                data_ = load_data(name=self.config['dataset']['type'], 
+                                noise_level=noise, 
+                                num_samples=self.config['dataset']['num_samples'], 
+                                )
             (x, xt), y = data_
             
             self.data[noise] = {'x':x, 'xt':xt, 'y':y}
 
         return self.data
     
+    def core_data_heat(self):
+        import jax.numpy as jnp
+        k_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\heat_data_share\2D_heat_eq_alpha_Dirichlet.npy'
+        u_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\heat_data_share\2D_heat_eq_sol_Dirichlet.npy'
+
+        k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
+        u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
+        return k_data, u_data
+
     def sort_data(self):
         noise_levels = self.config['dataset']['noise_levels']
         self.sorted_data = sorted(self.data.items(), key=lambda item: item[0])

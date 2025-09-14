@@ -1,3 +1,4 @@
+from jax import random
 import jax.numpy as jnp 
 import numpy as np 
 import os
@@ -11,7 +12,7 @@ def generate_data(noise_level, num_samples=1000):
     return jnp.array(x), jnp.array(y)
 
 
-def get_data(name, noise_level, num_samples = 1000, test = False):
+def get_data(name, noise_level, num_samples = 1000, test = False, core_data=None):
     
     if name == 'simple_ode':
         return get_data_ODE(noise_level, num_samples, test)
@@ -19,6 +20,8 @@ def get_data(name, noise_level, num_samples = 1000, test = False):
         return get_data_ODE_spl(noise_level, num_samples, test)
     elif name == 'darcy':
         return get_data_Darcy(noise_level, num_samples, test)
+    elif name == 'heat':
+        return get_data_Heat(noise_level, num_samples, test, core_data=core_data)
     elif name == 'synthetic_regression':
         x, y = generate_data(noise_level, num_samples)
         return {'x': x, 'y': y}
@@ -111,13 +114,77 @@ def get_data_Darcy(level, num_samples = 1000, test = False):
     else:
         raise ValueError()
 
+    key = random.PRNGKey(42)
+    ids_train = random.choice(key, s.shape[0], 
+                              shape=(num_samples,))
     if test:
         x = x.reshape(-1, 1)
-        s = s[num_samples:]
-        u = u[num_samples:]
+        s = s[~ids_train]
+        u = u[~ids_train]
     else:
         x = x.reshape(-1, 1)
-        s = s[:num_samples]
-        u = u[:num_samples]
+        s = s[ids_train]
+        u = u[ids_train]
+
+    return (jnp.array(s), jnp.array(x)), jnp.array(u)
+
+
+def get_data_Heat(level, num_samples = 1000, test = False, core_data=None):
+    
+    if core_data is not None:
+        k_data, u_data = core_data
+    else:
+        k_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\heat_data_share\2D_heat_eq_alpha_Dirichlet.npy'
+        u_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\heat_data_share\2D_heat_eq_sol_Dirichlet.npy'
+        k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
+        u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
+
+    
+    if type(num_samples) is not list:
+        num_samples = 4 * [num_samples]
+    
+    num_samples = num_samples[level - 1]  # Adjusting to the level
+
+    if level == 1:
+        s = k_data.reshape(-1, 1)
+        u_data = u_data[:, ::10, ::10, ::10]
+        u_data = jnp.moveaxis(u_data, -1, 0)
+
+    elif level == 2:
+        s = k_data.reshape(-1, 1)
+        u_data = u_data[:, ::5, ::5, ::5]
+        u_data = jnp.moveaxis(u_data, -1, 0)
+
+    elif level == 3:
+        s = k_data.reshape(-1, 1)
+        u_data = u_data[:, ::2, ::2, ::2]
+        u_data = jnp.moveaxis(u_data, -1, 0)
+
+    elif level == 4:
+        s = k_data.reshape(-1, 1)
+        u_data = u_data[:, ::1, ::1, ::1]
+        u_data = jnp.moveaxis(u_data, -1, 0)
+
+    else:
+        raise ValueError(f"The level {level} does not exist.")
+
+    xxx = jnp.linspace(0, 1, u_data.shape[2])
+    yyy = jnp.linspace(0, 1, u_data.shape[3])
+    ttt = jnp.linspace(0, 1, u_data.shape[1])
+    tt, xx, yy = jnp.meshgrid(ttt, xxx, yyy)
+    x = jnp.stack([tt.flatten(), xx.flatten(), yy.flatten()], axis=-1)
+
+    key = random.PRNGKey(42)
+    ids_train = random.choice(key, s.shape[0], 
+                              shape=(num_samples,))
+    
+    if test:
+        x = x
+        s = s[~ids_train].reshape(num_samples, 1)
+        u = u_data[~ids_train].reshape(num_samples, -1)
+    else:
+        x = x
+        s = s[ids_train].reshape(num_samples, 1)
+        u = u_data[ids_train].reshape(num_samples, -1)
 
     return (jnp.array(s), jnp.array(x)), jnp.array(u)

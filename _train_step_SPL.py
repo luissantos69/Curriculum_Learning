@@ -78,8 +78,8 @@ def SPL_train_step_DON(state: TrainState,
     # Compute the importance weights for the mini-batch
     lambda_t = update_expertise(iteration, config)
     v_batch = jnp.clip(1.0 - loss_memory[batch_idx] / lambda_t, 
-                       a_min=0.0
-                    ) 
+                       a_min=0.0) 
+    # v_batch = jnp.ones_like(loss_vector)
     # if loss_memory[batch_idx] > lambda_t: v_batch = 0.
     v_batch = jnp.where(loss_vector > lambda_t, 0.0, v_batch)
 
@@ -158,3 +158,4 @@ def get_vstar(loss_vector, expertise, config):
                        0.0)
 
     return v_star
+    ''
