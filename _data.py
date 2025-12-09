@@ -288,7 +288,7 @@ def get_data_burgers(level,
                      num_samples = 1000, 
                      test = False, 
                      core_data=None, 
-                     Gt = 64) -> :
+                     Gt = 64):
 
     """"
     Function to load data for 1D space and time Burgers problem.
