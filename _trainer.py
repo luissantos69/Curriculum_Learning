@@ -1,13 +1,26 @@
 from functools import partial
-from operator import ge
 from time import time
-from webbrowser import get
 from _curriculum import Curriculum
 import jax
 import numpy as np
 from _data import get_data
 
 def train(model, config):
+    """
+    Method for implementing the main training loop with 
+    curriculum learning.
+    
+    Args:
+        model(Flax Module): The model to be trained.
+        config(dict): Configuration dictionary containing 
+            training parameters.
+    
+    Returns:
+        state: Current model state after few training 
+        iterations.
+        logs: Training logs and/or metrics.
+    """
+
     import flax
     import jax.numpy as jnp
 
@@ -18,7 +31,7 @@ def train(model, config):
         else:
             from _train_step import train_step
         
-    elif config['dataset']['type'] in ['simple_ode', 'darcy', 'heat']:
+    elif config['dataset']['type'] in ['simple_ode', 'darcy', 'heat', 'burgers']:
         from _train_step_DoN import create_train_state
         if config['curriculum']['ts_type'] == 'SPL':
             from _train_step_SPL import SPL_train_step_DON as train_step
@@ -33,6 +46,10 @@ def train(model, config):
 
     print('Initializing training state...')
     key = jax.random.PRNGKey(config['training']['seed'])
+
+    #########################################
+    # Create state based on the problem type:
+    #########################################
     if config['dataset']['type'] == 'synthetic_regression': 
         x = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][0])['x']
         state = create_train_state(key, model, config['training']['learning_rate'], x)
@@ -64,6 +81,18 @@ def train(model, config):
     elif config['dataset']['type'] == 'heat':
         branch_dummy = jnp.empty(shape = (1, 1)) # (bs, m)
         trunk_dummy = np.ones(shape = (1, 3))
+        if config['training']['state'] is None:
+            state = create_train_state(key,
+                                    branch_dummy, 
+                                    trunk_dummy,
+                                    config['training']['learning_rate'],
+                                    model)
+        else: 
+            state = config['training']['state']
+    
+    elif config['dataset']['type'] == 'burgers':
+        branch_dummy = jnp.empty(shape = (1, 64)) # (bs, m)
+        trunk_dummy = np.ones(shape = (1, 2))
         if config['training']['state'] is None:
             state = create_train_state(key,
                                     branch_dummy, 
@@ -132,12 +161,39 @@ def train(model, config):
         if config['curriculum']['is_don']:
             x_branch, x_trunk = X
 
+        bs = min(config['training']['batch_size'], x_branch.shape[0])
+
         key_train = jax.random.PRNGKey(config['training']['seed'] + epoch)
-        idx = jax.random.choice(key_train, len(x_branch), 
-                                (config['training']['batch_size'],),
-                                replace=False
-                                )
-        
+
+        #######
+        if config['curriculum']['dm_type'] == 'baby_step':
+            expertise__ = CL.TS.expertize
+            # round expertise to upper level
+            expertise__ = jnp.ceil(expertise__)
+
+
+            p_i = [config['dataset']['num_samples'][config['dataset']['noise_levels'][i]-1] for i in range(expertise__+1)]
+            N = sum(p_i)
+            p = jnp.concatenate(
+                [jnp.ones(p_i[i]) / N for i in range(len(p_i))]
+            )
+
+            # Para fazer proporcional ao do nível de dificuldade (chame mais do dificil)
+            # nLevels = [config['dataset']['noise_levels'][i] for i in range(expertise__+1)]
+            # p = jnp.concatenate([jnp.ones(p_i[i]) * nLevels[i] / N for i in range(len(p_i))])
+            
+            idx = jax.random.choice(key_train, len(x_branch), 
+                                    (bs,),
+                                    replace=False,
+                                    p=p
+                                    )
+        else:
+        #######
+            idx = jax.random.choice(key_train, len(x_branch), 
+                                    (bs,),
+                                    replace=False
+                                    )
+            
         if config['curriculum']['is_don']:
             batch = ((x_branch[idx], x_trunk), y[idx])
 
