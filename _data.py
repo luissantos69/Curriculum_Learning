@@ -68,11 +68,11 @@ def get_data_ODE(level:int,
         ((branch, trunk), outputs): A tuple containing input data (s, x)
             and output data u.
     """
-
-    level_1 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_5.npz'
-    level_2 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_10.npz'
-    level_3 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_50.npz'
-    level_4 = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\New_GRF_Euler_lf_0_1_Npts_100.npz'
+    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
+    level_1 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_5.npz'
+    level_2 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_10.npz'
+    level_3 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_50.npz'
+    level_4 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100.npz'
 
     if type(num_samples) is not list:
         num_samples = 4 * [num_samples]
@@ -130,7 +130,7 @@ def get_data_ODE_spl(level:int,
         tuple: Not defined yet.
     """
     # TODO: Define this function properly later to inform the outputs.
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning'
+    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
     train_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_train.npz'
     test_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_test.npz'
 
