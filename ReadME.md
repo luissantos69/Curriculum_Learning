@@ -10,7 +10,7 @@ ning training approach.
 - Implementing: 
     - Predefined CL algorithm using "One pass" method (Done!!!); 
     - Predefined CL algorithm using "Baby step" method (Done!!!); 
-    - Automatic CL algorithm using "Self-Paced Learning" method (Under Development!!!)
+    - Automatic CL algorithm using "Self-Paced Learning" method (MVP done!!!)
 
 - Validation: 
     - Application to regression problem using neural network models. 
