@@ -328,7 +328,8 @@ def get_data_burgers(level,
         num_samples = 7 * [num_samples]
 
 
-    load_inputs = jnp.load(os.path.join(pwd_folder, inp_path), mmap_mode='r', allow_pickle=True)
+    load_inputs = jnp.load(os.path.join(pwd_folder, inp_path), 
+                           mmap_mode='r', allow_pickle=True)
 
     if level == 1 or level == 16:
         num_samples = num_samples[0]  # Adjusting to the level
