@@ -1,5 +1,5 @@
-from _data import get_data as load_data
-from _utils import concat_DoN_dirs
+from data import get_data as load_data
+from utils import concat_DoN_dirs
 import numpy as np
 
 
@@ -116,7 +116,7 @@ class DifficultyMeasurer():
         self.data = {}
         for noise in self.config['dataset']['noise_levels']:
             if self.config['dataset']['type'] == 'heat':
-                from _utils import core_data_heat
+                from utils import core_data_heat
                 if self.core_data is None:
                     self.core_data = core_data_heat()
                 data_ = load_data(name=self.config['dataset']['type'], 
