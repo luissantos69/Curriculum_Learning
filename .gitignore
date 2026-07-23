@@ -7,13 +7,11 @@
 # Ignore all log files and virtual environment directories:
 ._venv_cl
 __pycache__
-mf_data_ode_old
-mf_data_ode_new
-heat_data_share
-data_darcy_ss_tx
 .vscode
-results 
-results_verify_schedulers 
-results_ode
 data
+results
+logs
+experiments 
 toRepo
+TODO.md
+estudos.md

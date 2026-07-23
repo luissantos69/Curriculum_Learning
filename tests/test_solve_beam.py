@@ -1,6 +1,6 @@
 import numpy as np
 from numpy.testing import assert_allclose
-from solve_beam import solve_beam_fd
+from data.gen.solve_beam import solve_beam_fd
 
 
 def test_solve_beam_poly_u_x4():
