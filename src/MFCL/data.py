@@ -2,6 +2,9 @@ from jax import random
 import jax.numpy as jnp 
 import numpy as np 
 import os
+import pathlib
+
+PWD = pathlib.Path(__file__).parent.parent.parent / "data" / "processed"
 
 def generate_data(noise_level:int, num_samples:int=1000) -> tuple:
     """
@@ -68,7 +71,8 @@ def get_data_ODE(level:int,
         ((branch, trunk), outputs): A tuple containing input data (s, x)
             and output data u.
     """
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
+    pwd = str(PWD) + r'\mf_data_ode_new'
+
     level_1 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_5.npz'
     level_2 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_10.npz'
     level_3 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_50.npz'
@@ -129,8 +133,7 @@ def get_data_ODE_spl(level:int,
     Returns:
         tuple: Not defined yet.
     """
-    # TODO: Define this function properly later to inform the outputs.
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
+    pwd = str(PWD) + r'\mf_data_ode_new'
     train_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_train.npz'
     test_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_test.npz'
 
@@ -162,7 +165,9 @@ def get_data_Darcy(level:int,
         ((s, y), P): A tuple containing input data (s, x) and 
         output pressure data P.
     """
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\data_darcy_ss_tx'
+    # TODO: Define this function properly later to inform the outputs.
+    pwd = str(PWD) + r'\data_darcy_ss_tx'
+    # pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\data_darcy_ss_tx'
     k_folder = fr'{pwd}\k_fields_3_100_001_005_01.npz'
     u_folder = fr'{pwd}\u_solutions_3_100_001_005_01.npz'
 
@@ -227,9 +232,9 @@ def get_data_Heat(level:int,
     if core_data is not None:
         k_data, u_data = core_data
     else:
-        pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning'
-        k_folder = fr'{pwd}\heat_data_share\2D_heat_eq_alpha_Dirichlet.npy'
-        u_folder = fr'{pwd}\heat_data_share\2D_heat_eq_sol_Dirichlet.npy'
+        pwd = str(PWD) + r'\heat_MF_data'
+        k_folder = fr'{pwd}\2D_heat_eq_alpha_Dirichlet.npy'
+        u_folder = fr'{pwd}\2D_heat_eq_sol_Dirichlet.npy'
         k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
         u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
 
@@ -309,10 +314,12 @@ def get_data_burgers(level,
     """
     from jax import random  
 
+    # TODO fazer um assert aqui dentro de modo que o GT seja menor ou igual ao grid do level escolhido, 
+    # caso contrário adotar um minimo ou raise um error;
+    
     gridTrabalho = Gt
 
-    pwd_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\burgers_MF_data_1s'
-
+    pwd_folder = str(PWD) + r'\burgers_MF_data'
     inp_path = r'burgers_initial_conditions.npz'
 
     lv16  = r'burgers_solutions_nx16.npz'

@@ -1,3 +1,4 @@
+import pathlib
 import re
 import numpy as np
 import matplotlib.pyplot as plt
@@ -161,10 +162,18 @@ def core_data_heat():
     enhancing loading process.
     """
     import jax.numpy as jnp
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\Curriculum_Learning'
+    from pathlib import Path
+
+    PWD = Path(__file__).parent.parent.parent / "data" / "processed"
+
+    pwd = str(PWD) + r'\heat_MF_data'
     k_folder = fr'{pwd}\2D_heat_eq_alpha_Dirichlet.npy'
     u_folder = fr'{pwd}\2D_heat_eq_sol_Dirichlet.npy'
 
-    k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
-    u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
+    k_data = jnp.load(k_folder, 
+                      mmap_mode = 'r+', 
+                      allow_pickle=True)
+    u_data = jnp.load(u_folder, 
+                      mmap_mode = 'r+', 
+                      allow_pickle=True)
     return k_data, u_data
