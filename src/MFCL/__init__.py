@@ -1,6 +1,6 @@
 from .config import get_config
-from .curriculum import Curriculum
 from .data import get_data
+from .curriculum import Curriculum
 from .model import MLP, DeepONet_MLP
 from .trainer import train
 
@@ -17,8 +17,6 @@ __all__ = [
     "get_data",
     "MLP",
     "DeepONet_MLP",
-    "create_train_state",
-    "loss_fn",
     "train",
 ]
 

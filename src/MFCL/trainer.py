@@ -1,9 +1,9 @@
 from functools import partial
 from time import time
-from curriculum import Curriculum
+from .curriculum import Curriculum
 import jax
 import numpy as np
-from data import get_data
+from .data import get_data
 
 def train(model, config):
     """
@@ -25,18 +25,18 @@ def train(model, config):
     import jax.numpy as jnp
 
     if config['dataset']['type'] == 'synthetic_regression': 
-        from train_step import create_train_state
+        from src.MFCL.train_step import create_train_state
         if config['curriculum']['ts_type'] == 'SPL':
-            from train_step_SPL import SPL_train_step_DON as train_step
+            from src.MFCL.train_step_SPL import SPL_train_step_DON as train_step
         else:
-            from train_step import train_step
+            from src.MFCL.train_step import train_step
         
     elif config['dataset']['type'] in ['simple_ode', 'darcy', 'heat', 'burgers']:
-        from train_step_DoN import create_train_state
+        from src.MFCL.train_step_DoN import create_train_state
         if config['curriculum']['ts_type'] == 'SPL':
-            from train_step_SPL import SPL_train_step_DON as train_step
+            from src.MFCL.train_step_SPL import SPL_train_step_DON as train_step
         else:
-            from train_step_DoN import train_step
+            from src.MFCL.train_step_DoN import train_step
 
     else:
         raise ValueError(f"Problem {config['dataset']['type']} is not supported.") 
