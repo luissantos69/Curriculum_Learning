@@ -4,7 +4,7 @@ build-backend="setuptools.build_meta"
 
 
 [project]
-name="multifidelity-curriculum-learning"
+name="multifidelity_curriculum_learning"
 authors=[
     {name="Luis Felipe dos Santos Ribeiro", email="englfsantosr@gmail.com"}
 ]
