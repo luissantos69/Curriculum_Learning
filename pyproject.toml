@@ -1,0 +1,45 @@
+[build-system]
+requires=["setuptools>=75", "wheel"]
+build-backend="setuptools.build_meta"
+
+
+[project]
+name="multifidelity-curriculum-learning"
+authors=[
+    {name="Luis Felipe dos Santos Ribeiro", email="englfsantosr@gmail.com"}
+]
+version="0.1.0"
+description="Multifidelity Curriculum Learning framework for training ML models"
+readme = "README.md"
+requires-python=">=3.10"
+dependencies=[
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "pyyaml",
+    "jax",
+    "flax",
+    "optax",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "mypy"]
+
+
+[project.urls]
+Repository = "https://github.com/Centrum-IntelliPhysics/MultifidelityCurriculumLearning"
+
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+
+[tool.setuptools.packages.find]
+where = ["src"]
