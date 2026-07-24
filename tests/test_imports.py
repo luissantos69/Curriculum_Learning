@@ -6,12 +6,15 @@ def test_package_imports():
     assert hasattr(curriculum_learning, "get_data")
     assert hasattr(curriculum_learning, "train")
     assert hasattr(curriculum_learning, "Curriculum")
+    assert hasattr(curriculum_learning, "TrainingSchedule")
+    assert hasattr(curriculum_learning, "DifficultyMeasurer")
 
 
 def test_all_matches_exports():
     import  MFCL as curriculum_learning
     expected = [
         "get_config", "MLP", "DeepONet_MLP",
-        "get_data", "train", "Curriculum",
+        "get_data", "train", 
+        "Curriculum", "TrainingSchedule", "DifficultyMeasurer",
     ]
     assert set(curriculum_learning.__all__) == set(expected)
