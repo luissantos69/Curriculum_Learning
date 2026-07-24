@@ -4,14 +4,16 @@ import numpy as np
 
 
 class Curriculum:
-    def __init__(self, config):
+    def __init__(self, config, 
+                 difficulty_measurer=None, 
+                 training_scheduler=None):
         self.config = config
-        self.curriculum_level = 0  # pra que isso? 
-        self.DM = DifficultyMeasurer(config)
-        self.TS = TrainingSchedule(config)
+        self.expertize = 0  # pra que isso? 
+        self.DM = difficulty_measurer
+        self.TS = training_scheduler
         self.scheduler_rule = config['curriculum']['curriculum_rule']
         self.n_levels = len(config['dataset']['noise_levels'])
-
+        self.data_levels = config['dataset']['noise_levels']
 
     def update_rule(self, epoch):
         """ 
@@ -34,12 +36,25 @@ class Curriculum:
         else:
             raise NotImplementedError("Exponential schedule is not implemented yet.")
 
+    def get_data_for_expertize(self):
+        """ 
+        This method returns the data for the current expertize level.
+        """
+        noise_level = self.data_levels[self.expertize]
+        if self.DM.type == 'one_pass':
+            return self.DM.get_difficulty_OS(noise_level)
+        elif self.DM.type == 'baby_step':
+            return self.DM.get_difficulty_BS(noise_level)
+        else:
+            raise NotImplementedError(f"Difficulty measurement type {self.DM.type} is not implemented.")
+    
 
 class TrainingSchedule:
-    def __init__(self, config):
+    def __init__(self, config, 
+                 difficulty_measurer=None):
         self.config = config
         self.expertize = 0
-        self.DM = DifficultyMeasurer(config)
+        self.DM = difficulty_measurer
 
 
     def update_expertize(self):
@@ -53,15 +68,6 @@ class TrainingSchedule:
     
     def reset_expertize(self):
         self.expertize = 0
-    
-    def get_data_for_expertize(self):
-        noise_level = self.config['dataset']['noise_levels'][self.expertize]
-        if self.DM.type == 'one_pass':
-            return self.DM.get_difficulty_OS(noise_level)
-        elif self.DM.type == 'baby_step':
-            return self.DM.get_difficulty_BS(noise_level)
-        else:
-            raise NotImplementedError(f"Difficulty measurement type {self.DM.type} is not implemented.")
     
     def linear_schedule(self, epoch):
         """

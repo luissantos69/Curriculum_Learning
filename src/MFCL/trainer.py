@@ -1,6 +1,6 @@
 from functools import partial
 from time import time
-from .curriculum import Curriculum
+from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
 import jax
 import numpy as np
 from .data import get_data
@@ -42,7 +42,12 @@ def train(model, config):
         raise ValueError(f"Problem {config['dataset']['type']} is not supported.") 
 
     print('Initializing Curriculum Learning object...')
-    CL = Curriculum(config)
+    difficulty_measurer = DifficultyMeasurer(config)
+    training_scheduler = TrainingSchedule(config, 
+                                          difficulty_measurer=difficulty_measurer)
+    CL = Curriculum(config, 
+                    training_scheduler=training_scheduler,
+                    difficulty_measurer=difficulty_measurer)
 
     print('Initializing training state...')
     key = jax.random.PRNGKey(config['training']['seed'])
@@ -154,7 +159,7 @@ def train(model, config):
         if config['curriculum']['ts_type'] == 'SPL':
             X, y = ((x_train, xt_train), y_train)
         else:
-            train_data = CL.TS.get_data_for_expertize()
+            train_data = CL.get_data_for_expertize()
             X = (train_data['x'], train_data.get('xt', None))
             y = train_data['y']
 
