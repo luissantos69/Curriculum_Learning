@@ -1,49 +1,72 @@
 import yaml
+from pydantic import BaseModel
+from typing import Literal, Any
 
-def get_config(path, verify=True):
-    # Abrir o arquivo YAML
-    with open(path, 'r') as arquivo:
-        # Carregar os dados YAML como um objeto Python
-        dados = yaml.load(arquivo, Loader=yaml.FullLoader)
+
+class CurriculumParams(BaseModel):
+    curriculum_schedule: int = 1000
+    t_end: int = 800
+    initial_rate: float = 0.25
+    expertise_0: float = 10.0
+    final_percent: float = 0.8
+
+
+class CurriculumConfig(BaseModel):
+    dm_type: Literal["baby_step", "one_pass"] = "one_pass"
+    ts_type: Literal["predefined", "SPL"] = "predefined"
+    curriculum_rule: Literal["linear", "discrete", "exponential"] = "linear"
+    is_don: bool = True
+    params: CurriculumParams = CurriculumParams()
+
+
+class TrainingConfig(BaseModel):
+    batch_size: int = 32
+    num_epochs: int = 1000
+    learning_rate: float = 0.001
+    seed: int = 42
+    state: Any = None
+
+
+class DatasetConfig(BaseModel):
+    type: str = "simple_ode"
+    noise_levels: list[float | int] = [1, 2, 3, 4]
+    num_samples: int | list[int] = [100, 50, 25, 10]
+
+
+class ModelConfig(BaseModel):
+    hidden_dim: int = 20
+    output_dim: int = 1
+    layers: int = 3
+
+
+class LogConfig(BaseModel):
+    save_dir: str = "results/"
+    log_interval: int = 100
+
+
+class CaseConfig(BaseModel):
+    name: str = "default"
+
+
+class Config(BaseModel):
+    model: ModelConfig
+    training: TrainingConfig
+    curriculum: CurriculumConfig
+    dataset: DatasetConfig
+    log: LogConfig
+    case: CaseConfig
+
+
+
+def get_config(configPath: str, configDict: dict = None) -> Config:
     
-    if verify:
-        verify_config(dados)
-
-    return dados
-
-def verify_config(config):
-    """
-    Verifies if the config is valid.
-    """
-    assert 'dataset' in config, "Config must contain 'dataset' key."
-    assert 'training' in config, "Config must contain 'training' key."
+    if configDict is not None:
+        return Config(**configDict)
+    else:
+        if configPath is None:
+            raise ValueError("Either configPath or configDict must be provided.")
+        else:
+            with open(configPath, 'r') as f:
+                raw = yaml.safe_load(f)
+            return Config(**raw)
     
-    assert 'noise_levels' in config['dataset'], "Dataset must contain 'noise_levels'."
-    assert isinstance(config['dataset']['noise_levels'], list), "Noise levels must be a list."
-    
-    assert 'num_epochs' in config['training'], "Training must contain 'num_epochs'."
-    assert isinstance(config['training']['num_epochs'], int), "Number of epochs must be an integer."
-    
-    assert 'dm_type' in config['curriculum'], "Curriculum must contain 'dm_type'."
-    
-    assert 'curriculum' in config, "Config must contain 'curriculum' key."
-
-    cl_config = config['curriculum']
-    dm_types = ['baby_step', 'one_pass']
-
-    # TODO -> make verification for teacher scheduler 
-    # ts_types = ['predefined', 'SPL']
-    # if predefined -> dm_types = ['baby_step', 'one_pass']
-    # if SPL -> dm_types = ['linear'] (implemented), to implement ('others')
-
-    assert cl_config['dm_type'] in dm_types, f"Curriculum type must be one of {dm_types}."
-
-    scheduler_rules = ['linear', 'discrete', 'exponential']
-    assert cl_config['curriculum_rule'] in scheduler_rules, f"Curriculum type must be one of {scheduler_rules}."
-    
-    if cl_config['curriculum_rule'] == 'discrete':
-        # assert 'step_size' in cl_config, "Discrete curriculum must contain 'step_size'."
-        assert 'curriculum_schedule' in cl_config['params'], "Curriculum must contain 'curriculum_schedule'."
-    if cl_config['curriculum_rule'] == 'exponential':
-        assert 't_end' in cl_config['params'], "Exponential curriculum must contain 't_end'."
-        assert 'initial_rate' in cl_config['params'], "Exponential curriculum must contain 'initial_rate'."
