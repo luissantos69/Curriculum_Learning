@@ -1,0 +1,47 @@
+import pytest
+import jax
+import jax.numpy as jnp
+from MFCL.model import DeepONet_MLP
+from MFCL.trainer import train
+
+@pytest.fixture
+def minimal_config():
+    return {
+        "model": {"hidden_dim": 4, "layers": 1, "output_dim": 1},
+        "training": {
+            "batch_size": 4,
+            "num_epochs": 10,
+            "learning_rate": 0.001,
+            "seed": 42,
+            "state": None,
+        },
+        "curriculum": {
+            "dm_type": "one_pass",
+            "curriculum_rule": "linear",
+            "ts_type": "predefined",
+            "is_don": True,
+            "params": {"curriculum_schedule": 10, "t_end": 10, "initial_rate": 0.5},
+        },
+        "dataset": {
+            "type": "simple_ode",
+            "noise_levels": [1, 2],
+            "num_samples": 4,
+        },
+        "log": {"save_dir": "", "log_interval": 5},
+        "case": {"name": "test"},
+    }
+
+
+@pytest.fixture
+def tiny_model():
+    return DeepONet_MLP(branch_layers=[4], trunk_layers=[4])
+
+
+def test_DoN_should_run_without_errors(minimal_config, tiny_model):
+    state, logs = train(tiny_model, minimal_config)
+    
+    assert state is not None
+    assert hasattr(state, "params")
+    assert "train" in logs
+    assert "test" in logs
+    assert len(logs["train"]) > 0
