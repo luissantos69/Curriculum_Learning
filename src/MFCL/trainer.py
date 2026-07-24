@@ -24,92 +24,94 @@ def train(model, config):
     import flax
     import jax.numpy as jnp
 
-    if config['dataset']['type'] == 'synthetic_regression': 
+    if config.dataset.type == 'synthetic_regression': 
         from .train_step import create_train_state
-        if config['curriculum']['ts_type'] == 'SPL':
+        if config.curriculum.ts_type == 'SPL':
             from .train_step_SPL import SPL_train_step_DON as train_step
         else:
             from .train_step import train_step
         
-    elif config['dataset']['type'] in ['simple_ode', 'darcy', 'heat', 'burgers']:
+    elif config.dataset.type in ['simple_ode', 'darcy', 'heat', 'burgers']:
         from .train_step_DoN import create_train_state
-        if config['curriculum']['ts_type'] == 'SPL':
+        if config.curriculum.ts_type == 'SPL':
             from .train_step_SPL import SPL_train_step_DON as train_step
         else:
             from .train_step_DoN import train_step
 
     else:
-        raise ValueError(f"Problem {config['dataset']['type']} is not supported.") 
+        raise ValueError(f"Problem {config.dataset.type} is not supported.") 
 
     print('Initializing Curriculum Learning object...')
     difficulty_measurer = DifficultyMeasurer(config)
     training_scheduler = TrainingSchedule(config, 
-                                          difficulty_measurer=difficulty_measurer)
+                                          difficulty_measurer=difficulty_measurer
+                                        )
     CL = Curriculum(config, 
                     training_scheduler=training_scheduler,
                     difficulty_measurer=difficulty_measurer)
 
     print('Initializing training state...')
-    key = jax.random.PRNGKey(config['training']['seed'])
+    key = jax.random.PRNGKey(config.training.seed)
 
     #########################################
     # Create state based on the problem type:
     #########################################
-    if config['dataset']['type'] == 'synthetic_regression': 
-        x = CL.TS.DM.get_difficulty_OS(config['dataset']['noise_levels'][0])['x']
-        state = create_train_state(key, model, config['training']['learning_rate'], x)
+    if config.dataset.type == 'synthetic_regression': 
+        x = CL.TS.DM.get_difficulty_OS(config.dataset.noise_levels[0])['x']
+        state = create_train_state(key, model, config.training.learning_rate, x)
     
-    elif config['dataset']['type'] == 'simple_ode':
+    elif config.dataset.type == 'simple_ode':
         branch_dummy = jnp.empty(shape = (1, 100)) # (bs, sensors)
         trunk_dummy = np.ones(shape = (1, 1)) # (bs, d)
-        if config['training']['state'] is None:
+        if config.training.state is None:
             state = create_train_state(key,
                                     branch_dummy, 
                                     trunk_dummy,
-                                    config['training']['learning_rate'],
+                                    config.training.learning_rate,
                                     model)
         else: 
-            state = config['training']['state']
+            state = config.training.state
 
-    elif config['dataset']['type'] == 'darcy':
+    elif config.dataset.type == 'darcy':
         branch_dummy = jnp.empty(shape = (1, 512)) # (bs,
         trunk_dummy = np.ones(shape = (1, 1))
-        if config['training']['state'] is None:
+        if config.training.state is None:
             state = create_train_state(key,
-                                    branch_dummy, 
-                                    trunk_dummy,
-                                    config['training']['learning_rate'],
-                                    model)
+                                       branch_dummy, 
+                                       trunk_dummy,
+                                       config.training.learning_rate,
+                                       model
+                                    )
         else: 
-            state = config['training']['state']
+            state = config.training.state
     
-    elif config['dataset']['type'] == 'heat':
+    elif config.dataset.type == 'heat':
         branch_dummy = jnp.empty(shape = (1, 1)) # (bs, m)
         trunk_dummy = np.ones(shape = (1, 3))
-        if config['training']['state'] is None:
+        if config.training.state is None:
             state = create_train_state(key,
                                     branch_dummy, 
                                     trunk_dummy,
-                                    config['training']['learning_rate'],
+                                    config.training.learning_rate,
                                     model)
         else: 
-            state = config['training']['state']
+            state = config.training.state
     
-    elif config['dataset']['type'] == 'burgers':
+    elif config.dataset.type == 'burgers':
         branch_dummy = jnp.empty(shape = (1, 64)) # (bs, m)
         trunk_dummy = np.ones(shape = (1, 2))
-        if config['training']['state'] is None:
+        if config.training.state is None:
             state = create_train_state(key,
                                     branch_dummy, 
                                     trunk_dummy,
-                                    config['training']['learning_rate'],
+                                    config.training.learning_rate,
                                     model)
         else: 
-            state = config['training']['state']
+            state = config.training.state
 
     model_fn = jax.jit(model.apply)
 
-    if config['curriculum']['ts_type'] == 'SPL':
+    if config.curriculum.ts_type == 'SPL':
         # If SPL, we need to pass the config to the train step
         train_step = partial(train_step, config=config)
         
@@ -119,27 +121,27 @@ def train(model, config):
     
     # Data savers in case of SPL:
     train_losses, test_losses = [], []
-    if config['curriculum']['ts_type'] == 'SPL':
+    if config.curriculum.ts_type == 'SPL':
         # TODO -> I'm not using this now, but I'll need it later
         TRAINING_IDS = []
         Gloss, Lloss = [], []
         preds_loc = []
         
 
-    n_s = config['dataset']['num_samples']
+    n_s = config.dataset.num_samples
     num_samples_ = n_s if type(n_s) is int else n_s[-1]
-    test_data = get_data(name=config['dataset']['type'], 
-                         noise_level=config['dataset']['noise_levels'][-1], 
+    test_data = get_data(name=config.dataset.type, 
+                         noise_level=config.dataset.noise_levels[-1], 
                          num_samples=num_samples_, 
                          test=True
                         )
     (s, x), u = test_data
     x_test, y_test = ((s, x), u)
 
-    if config['curriculum']['ts_type'] == 'SPL':
-        train_data = get_data(name=config['dataset']['type'], 
-                            noise_level=config['dataset']['noise_levels'][0], 
-                            num_samples=config['dataset']['num_samples'], 
+    if config.curriculum.ts_type == 'SPL':
+        train_data = get_data(name=config.dataset.type, 
+                            noise_level=config.dataset.noise_levels[0], 
+                            num_samples=config.dataset.num_samples, 
                             test=False
                             )
         (x_train, xt_train), y_train = train_data
@@ -149,35 +151,37 @@ def train(model, config):
     v_memory = jnp.zeros((N,))
     V_MEM = []
     LOSS_MEM = []
-    for epoch in range(config['training']['num_epochs']):
+    for epoch in range(config.training.num_epochs):
 
         # Update the curriculum level (model's expertise) based on the epoch
         CL.update_rule(epoch)
 
         # Get the dataset for the current expertise level
         #TODO adjust this for just if epoch == 0
-        if config['curriculum']['ts_type'] == 'SPL':
+        if config.curriculum.ts_type == 'SPL':
             X, y = ((x_train, xt_train), y_train)
         else:
             train_data = CL.get_data_for_expertize()
             X = (train_data['x'], train_data.get('xt', None))
             y = train_data['y']
 
-        if config['curriculum']['is_don']:
+        if config.curriculum.is_don:
             x_branch, x_trunk = X
 
-        bs = min(config['training']['batch_size'], x_branch.shape[0])
+        bs = min(config.training.batch_size, x_branch.shape[0])
 
-        key_train = jax.random.PRNGKey(config['training']['seed'] + epoch)
+        key_train = jax.random.PRNGKey(config.training.seed + epoch)
 
         #######
-        if config['curriculum']['dm_type'] == 'baby_step':
+        if config.curriculum.dm_type == 'baby_step':
             expertise__ = CL.TS.expertize
             # round expertise to upper level
             expertise__ = jnp.ceil(expertise__)
 
 
-            p_i = [config['dataset']['num_samples'][config['dataset']['noise_levels'][i]-1] for i in range(expertise__+1)]
+
+            p_i = [config.dataset.num_samples[config.dataset.noise_levels[i]- 1] \
+                   for i in range(expertise__ + 1)]
             N = sum(p_i)
             p = jnp.concatenate(
                 [jnp.ones(p_i[i]) / N for i in range(len(p_i))]
@@ -187,11 +191,12 @@ def train(model, config):
             # nLevels = [config['dataset']['noise_levels'][i] for i in range(expertise__+1)]
             # p = jnp.concatenate([jnp.ones(p_i[i]) * nLevels[i] / N for i in range(len(p_i))])
             
-            idx = jax.random.choice(key_train, len(x_branch), 
-                                    (bs,),
+            idx = jax.random.choice(key_train, 
+                                    a = len(x_branch), 
+                                    shape=(bs,),
                                     replace=False,
                                     p=p
-                                    )
+                                )
         else:
         #######
             idx = jax.random.choice(key_train, len(x_branch), 
@@ -199,15 +204,15 @@ def train(model, config):
                                     replace=False
                                     )
             
-        if config['curriculum']['is_don']:
+        if config.curriculum.is_don:
             batch = ((x_branch[idx], x_trunk), y[idx])
 
-        if config['dataset']['type'] == 'synthetic_regression':
+        if config.dataset.type == 'synthetic_regression':
             batch = (X[idx], y[idx])
         
         
         tic = time()
-        if config['curriculum']['ts_type'] == 'SPL': 
+        if config.curriculum.ts_type == 'SPL': 
             # Just in case:
             # params, state, loss, local_loss, lambda_t, v_star, ids, preds_local = \
             _, state, loss_memory, loss, lambda_t, v_batch, _, _ = \
@@ -222,18 +227,17 @@ def train(model, config):
 
         tac_ = time()
         tac = tac_ - tic
-        if epoch % config['log']['log_interval'] == 0:
+        if epoch % config.log.log_interval == 0:
             print(f'time per epoch: {tac:.4f} seconds')
-            if config['curriculum']['is_don']:
+            if config.curriculum.is_don:
                 test_pred = model_fn({'params': state.params}, 
                                      x_test[0], x_test[1])
             else:
                 test_pred = model_fn(state.params, x_test)
             
             test_loss = jnp.mean((test_pred - y_test) ** 2)
-            # print_loss(epoch, CL.TS.expertize, loss, test_loss)
 
-            if config['curriculum']['ts_type'] == 'SPL':
+            if config.curriculum.ts_type == 'SPL':
                 # TODO -> remove after verification!
                 v_memory = v_memory.at[idx].set(v_batch)
                 loss_global_no_inf = loss_memory[~jnp.isinf(loss_memory)]

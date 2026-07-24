@@ -51,7 +51,7 @@ def SPL_train_step_DON(state: TrainState,
         batch: The input batch of data.
         iteration: The current training iteration.
     """ 
-    IS_DON = config['curriculum']['is_don']
+    IS_DON = config.curriculum.is_don
     if IS_DON:
         y_pred_g = apply_fn({'params': state.params}, 
                             batch[0][0], 
@@ -65,7 +65,7 @@ def SPL_train_step_DON(state: TrainState,
                                   is_don=IS_DON)
     
     # Update the global loss memory using moving average scheme:
-    beta = config['curriculum']['params'].get('moving_average', 0.9)
+    beta = config.curriculum.params.get('moving_average', 0.9)
     old_mem = loss_memory[batch_idx]
     new_mem = jnp.where(
         jnp.isinf(old_mem),
@@ -124,17 +124,16 @@ def update_expertise(iter, config):
     """
         Update the expertise vector based on the loss vector and v_star.
     """
-    n_samples = config['dataset']['num_samples']
-    exp_0 = config['curriculum']['params']['expertise_0']
-    T_g = config['curriculum']['params']['final_percent']
-    lambda_evolution = config['curriculum']['params'].get('lambda_evolution', 'linear')
+    T_g = config.curriculum.params.final_percent
+    exp_0 = config.curriculum.params.expertise_0
+    lambda_evolution = config.curriculum.params.get('lambda_evolution', 'linear')
 
     if lambda_evolution == 'linear':
         lambda_t = exp_0 + iter * (1-exp_0)/T_g 
     elif lambda_evolution == 'exponential':
         lambda_t = exp_0 * (1 - iter / T_g)
     elif lambda_evolution == 'root-p':
-        p = config['curriculum']['params'].get('p', 2)
+        p = config.curriculum.params.get('p', 2)
         lambda_t = jnp.sqrt(exp_0**p + (1-exp_0**p)*iter/T_g) 
     else:
         raise ValueError(f"Unknown lambda_evolution: {lambda_evolution}")
@@ -150,7 +149,7 @@ def get_vstar(loss_vector, expertise, config):
     # TODO -> The next line is dependent on the v_star definition method, adjust it!
     # Este é um caso (linear, mas deve ser generalizado)
     v_star = jnp.ones_like(loss_vector) - loss_vector / (expertise + 1e-8)
-    n_samples = config['dataset']['num_samples']
+    n_samples = config.dataset.num_samples
     
     ## Replace the hardest weights by zero to unconsider those values:
     v_star = jnp.where(jnp.arange(n_samples) < expertise, 

@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 from MFCL.model import DeepONet_MLP
 from MFCL.trainer import train
+from MFCL.config import get_config
 
 @pytest.fixture
 def minimal_config():
@@ -38,6 +39,8 @@ def tiny_model():
 
 
 def test_DoN_should_run_without_errors(minimal_config, tiny_model):
+    minimal_config = get_config(configDict=minimal_config, 
+                                configPath=None)
     state, logs = train(tiny_model, minimal_config)
     
     assert state is not None
