@@ -254,4 +254,4 @@ def train(model, config):
 
 
 def print_loss(epoch, CL, loss, test_loss):
-    print(f"Epoch {epoch}, Curriculum Level {CL:2e}, Loss: {loss:.4e}, Test {test_loss:.4e} \n")
+    print(f"Epoch {epoch}, Curriculum Level {CL:.1f}, Loss: {loss:.4e}, Test {test_loss:.4e} \n")
