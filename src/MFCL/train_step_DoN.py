@@ -8,25 +8,6 @@ import optax
 from typing import Sequence, Any, Tuple, Dict
 PyTree = Any
 
-def create_train_state(rng: jax.random.PRNGKey, 
-                       branch_dummy: jnp.array,
-                       trunk_dummy: jnp.array, 
-                       lr: str,
-                       model: nn.Module) -> TrainState:
-    
-    init_rng, rng = jax.random.split(rng)
-    variables = model.init({"params": init_rng}, 
-                           branch_dummy, 
-                           trunk_dummy)
-    
-    optimizer = optax.adamw(learning_rate = lr)
-    params = variables.pop("params")
-    state = TrainState.create(
-        apply_fn=model.apply,
-        params=params,
-        tx=optimizer)
-    return state
-
 
 def loss_fn(params: PyTree,
             apply_fn: nn.Module,
