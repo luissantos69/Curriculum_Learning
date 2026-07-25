@@ -88,6 +88,9 @@ class TrainingSchedule:
         self.expertize = min(factor, len_noises - 1)
             
     def exponential_schedule(self, epoch):
+        """
+        Exponential schedule for curriculum learning.
+        """
         t_end = self.config.curriculum.params.t_end
         initial_rate = self.config.curriculum.params.initial_rate
         a  = (np.log2(1) - np.log2(initial_rate)) * epoch / t_end
@@ -96,9 +99,10 @@ class TrainingSchedule:
         n_levels = len(self.config.dataset.noise_levels)
         trial = np.exp2(a + b)
         adjusted_trial = int(np.floor(trial * n_levels)) - 1
-
-        self.expertize = min(n_levels-1, adjusted_trial) # This is a placeholder, needs proper implementation
         
+        # Fix it to max and min values stay between 0 and n_levels-1!
+        self.expertize = min(n_levels-1, adjusted_trial) # This is a placeholder, needs proper implementation
+        self.expertize = max(0, self.expertize) # Ensure expertize is not negative
 
 class DifficultyMeasurer():
     def __init__(self, config):
