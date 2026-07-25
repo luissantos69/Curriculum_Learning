@@ -38,9 +38,22 @@ def tiny_model():
     return DeepONet_MLP(branch_layers=[4], trunk_layers=[4])
 
 
-def test_DoN_should_run_without_errors(minimal_config, tiny_model):
+def test_DoN_should_run_without_errors_os(minimal_config, tiny_model):
     minimal_config = get_config(configDict=minimal_config, 
                                 configPath=None)
+    state, logs = train(tiny_model, minimal_config)
+    
+    assert state is not None
+    assert hasattr(state, "params")
+    assert "train" in logs
+    assert "test" in logs
+    assert len(logs["train"]) > 0
+
+
+def test_DoN_should_run_without_errors_bs(minimal_config, tiny_model):
+    minimal_config = get_config(configDict=minimal_config, 
+                                configPath=None)
+    minimal_config.curriculum.dm_type = "baby_step"
     state, logs = train(tiny_model, minimal_config)
     
     assert state is not None
