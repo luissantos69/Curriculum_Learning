@@ -3,10 +3,8 @@ from time import time
 from typing import Any
 import jax
 import jax.numpy as jnp
-import numpy as np
 from flax.training.train_state import TrainState
 import optax
-from sklearn import dummy
 from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
 from .data import get_data
 from .config import Config
@@ -95,14 +93,6 @@ class BatchSampler:
         return batchIds
 
 
-        # p = jnp.concatenate([jnp.ones(c) / total for c in totalSamplesCounts])
-        # idx = jax.random.choice(key, 
-        #                         x_branch.shape[0], 
-        #                         shape=(batchSize,), 
-        #                         replace=False, p=p)
-        # return idx
-
-
 class MetricsLogger:
     def __init__(self, config: Config):
         self.log_interval = config.log.log_interval
@@ -177,10 +167,7 @@ def train(model, config: Config):
     else:
         from .train_step import train_step as train_step_fn
 
-
     curriculum = _build_curriculum(config)
-    key = jax.random.PRNGKey(config.training.seed)
-
     state = StateInitializer(config, model).create()
     if config.training.state is not None:
         state = config.training.state
@@ -209,7 +196,6 @@ def train(model, config: Config):
 
         X, y = _build_batch(config, curriculum, epoch)
         x_branch, x_trunk = X
-        bs = min(config.training.batch_size, x_branch.shape[0])
         key_train = jax.random.PRNGKey(config.training.seed + epoch)
 
         idx = BatchSampler(config).sample(key_train, x_branch, curriculum)
