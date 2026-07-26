@@ -8,6 +8,8 @@ import optax
 from typing import Sequence, Any, Tuple, Dict
 PyTree = Any
 
+# TODO: This module needs to be properly implemented: 
+## There are 2 loss_fn (rename to mseloss_fn) with different args -> adjust to SPL format
 
 def loss_fn(params, apply_fn, batch, v_star=None, is_don=False):
     """

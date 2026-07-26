@@ -11,38 +11,43 @@ PyTree = Any
 
 def loss_fn(params: PyTree,
             apply_fn: nn.Module,
-            x_branch: jnp.array,
-            x_trunk: jnp.array,
-            y: jnp.array) -> Tuple[float, PyTree]:
-    
+            batch: Tuple[jnp.array, jnp.array, jnp.array]
+        ) -> Tuple[float, PyTree]:
+    """
+    Compute the mean squared error loss for the DoN model.
+
+    Args:
+        params: The model parameters.
+        apply_fn: The model's apply function.
+        batch: The input batch of data.
+
+    Returns:
+        The computed loss and predictions.
+    """
     # Forward pass
-    pred = apply_fn({'params': params}, 
-                    x_branch, 
-                    x_trunk)
-    
+    (x_branch, x_trunk), y = batch
+    pred = apply_fn({'params': params}, x_branch, x_trunk)
     # Compute loss
-    loss = jnp.mean((pred - y)**2)
-    
+    loss = jnp.mean((pred - y)**2)    
     return loss, pred
 
 
-def train_step(state: TrainState,
-               apply_fn, 
-               batch):
-                #   x_branch: jnp.array,
-                #   x_trunk: jnp.array,
-                #   y: jnp.array) -> Tuple[TrainState, float]:
-    
-    (s, x), y = batch
+def train_step(state: TrainState, apply_fn, 
+               batch: Tuple[jnp.array, jnp.array, jnp.array]
+            ) -> Tuple[jnp.ndarray, TrainState, float]:
+    """
+    Perform a single training step for the DeepONet model.
 
-    # print(x_branch.shape, x_trunk.shape, y.shape)
-    
+    Args:
+        state: The current training state.
+        apply_fn: The model's apply function.
+        batch: The input batch of data.
+
+    """
     grad_fn = jax.value_and_grad(loss_fn, has_aux=True)
     (loss, _), grads = grad_fn(state.params, 
-                               state.apply_fn, 
-                               s, 
-                               x, 
-                               y)
+                               apply_fn, 
+                               batch)
     
     new_state = state.apply_gradients(grads=grads)
     metrics = loss

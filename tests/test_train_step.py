@@ -80,7 +80,8 @@ def test_loss_fn_don_output():
     x_branch = jnp.ones((4, 5))
     x_trunk = jnp.ones((4, 3))
     y = jnp.ones((4, 1))
-    loss, pred = loss_fn_don(params, dummy_apply, x_branch, x_trunk, y)
+    batch = ((x_branch, x_trunk), y)
+    loss, pred = loss_fn_don(params, dummy_apply, batch)
     assert loss.shape == ()
     assert pred.shape == (4, 1)
     assert loss >= 0

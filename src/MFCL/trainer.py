@@ -1,3 +1,4 @@
+import logging
 from functools import partial
 from time import time
 from typing import Any
@@ -8,6 +9,11 @@ import optax
 from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
 from .data import get_data
 from .config import Config
+
+logging.basicConfig(level=logging.INFO, 
+                    format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
 
 SHAPES = {
     "simple_ode":       {"branch": (1, 100), "trunk": (1, 1)},
@@ -117,17 +123,29 @@ class MetricsLogger:
         self.test_losses.append(test_loss)
 
     def _print(self, epoch, level, loss, test_loss):
-        print(f"Epoch {epoch}, Curriculum Level {level:.1f}, Loss: {loss:.4e}, Test {test_loss:.4e} \n")
+        logger.info("Iteration: %d, Expertise: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
 
 
-def _build_curriculum(config):
+def _build_curriculum(config: Config) -> Curriculum:
     dm = DifficultyMeasurer(config)
     ts = TrainingSchedule(config, difficulty_measurer=dm)
     cl = Curriculum(config, training_scheduler=ts, difficulty_measurer=dm)
     return cl
 
 
-def _build_batch(config, curriculum, epoch):
+def _build_batch(config:Config, 
+                 curriculum: Curriculum, 
+                 epoch: int) -> tuple:
+    """
+    Build a batch of data based on the current curriculum and epoch.
+
+    Args:
+        config (Config): The configuration object.
+        curriculum (Curriculum): The curriculum object.
+        epoch (int): The current epoch number.
+    Returns:
+        tuple: A tuple containing the input data and labels for the batch.
+    """
     if config.curriculum.ts_type == "SPL":
         train_data = get_data(
             name=config.dataset.type,
@@ -144,7 +162,16 @@ def _build_batch(config, curriculum, epoch):
     return X, y
 
 
-def _load_test_data(config):
+def _load_test_data(config: Config) -> tuple:
+    """
+    Load the test data based on the configuration.
+
+    Args:
+        config (Config): The configuration object.
+
+    Returns:
+        tuple: A tuple containing the test data.
+    """
     n_s = config.dataset.num_samples
     num_samples = n_s if isinstance(n_s, int) else n_s[-1]
     test_data = get_data(
@@ -157,8 +184,20 @@ def _load_test_data(config):
     return (s, x), u
 
 
-def train(model, config: Config):
+def train(model, config: Config) -> tuple[TrainState, dict]:
+    """
+    General training function that handles different training strategies
+    based on the configuration file.
 
+    Args:
+        model (nn.Module): The AI model to train (MLP or DeepONet).
+        config (Config): The configuration object containing 
+        training parameters.
+
+    Returns:
+        (state, metrics): A tuple containing the trained model state 
+        and a dictionary of training metrics.
+    """
     if config.curriculum.is_don:
         if config.curriculum.ts_type == "SPL":
             from .train_step_SPL import SPL_train_step_DON as train_step_fn
@@ -188,7 +227,7 @@ def train(model, config: Config):
         loss_memory = jnp.full((N,), jnp.inf)
         v_memory = jnp.zeros((N,))
 
-    logger = MetricsLogger(config)
+    metrics_logger = MetricsLogger(config)
     v_mem_log, loss_mem_log = [], []
 
     for epoch in range(config.training.num_epochs):
@@ -212,27 +251,27 @@ def train(model, config: Config):
                 loss_memory=loss_memory,
             )
             tac = time() - tic
-            if logger.should_log(epoch):
-                v_memory = logger.log_spl(
+            if metrics_logger.should_log(epoch):
+                v_memory = metrics_logger.log_spl(
                     epoch, lambda_t, loss, _eval_test(model_fn, state, x_test, y_test, config),
                     loss_memory, v_memory, idx, v_batch,
                 )
                 v_mem_log.append(v_memory)
                 loss_mem_log.append(loss_memory)
-                print(f"time per epoch: {tac:.4f} seconds")
+                logger.debug("Time per iteration: %.3e seconds", tac)
         else:
             _, state, loss = train_steper(state, model_fn, batch)
             tac = time() - tic
-            if logger.should_log(epoch):
-                logger.log_predefined(
+            if metrics_logger.should_log(epoch):
+                metrics_logger.log_predefined(
                     epoch, curriculum.TS.expertize, loss,
                     _eval_test(model_fn, state, x_test, y_test, config),
                 )
-                print(f"time per epoch: {tac:.4f} seconds")
+                logger.debug("Time per iteration: %.3e seconds", tac)
 
     return state, {
-        "train": logger.train_losses,
-        "test": logger.test_losses,
+        "train": metrics_logger.train_losses,
+        "test": metrics_logger.test_losses,
         "v_memory": v_mem_log,
         "loss_memory": loss_mem_log,
         "config": config,
@@ -240,6 +279,19 @@ def train(model, config: Config):
 
 
 def _eval_test(model_fn, state, x_test, y_test, config):
+    """
+    Evaluate the model on the test data.
+
+    Args:
+        model_fn: The model function.
+        state: The current state of the model.
+        x_test: The test input data.
+        y_test: The test labels.
+        config: The configuration object.
+
+    Returns:
+        float: The mean squared error of the predictions.
+    """
     if config.curriculum.is_don:
         pred = model_fn({"params": state.params}, x_test[0], x_test[1])
     else:

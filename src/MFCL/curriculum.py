@@ -1,5 +1,4 @@
 from .data import get_data as load_data
-from .utils import concat_DoN_dirs
 import numpy as np
 
 
@@ -15,7 +14,7 @@ class Curriculum:
         self.n_levels = len(config.dataset.noise_levels)
         self.data_levels = config.dataset.noise_levels
 
-    def update_rule(self, epoch):
+    def update_rule(self, epoch:int) -> None:
         """ 
         Method to compute the expertize level based on the 
         curriculum schedule defined in the config file and the 
@@ -70,7 +69,7 @@ class TrainingSchedule:
     def reset_expertize(self):
         self.expertize = 0
     
-    def linear_schedule(self, epoch):
+    def linear_schedule(self, epoch:int) -> None:
         """
         Linear schedule for curriculum learning.
         """
@@ -79,7 +78,7 @@ class TrainingSchedule:
         factor = len_noises * epoch // epochs
         self.expertize = min(factor, len_noises - 1)
             
-    def discrete_schedule(self, epoch, step_size):
+    def discrete_schedule(self, epoch:int, step_size:int) -> None:
         """
         Discrete schedule for curriculum learning.
         """
@@ -87,7 +86,7 @@ class TrainingSchedule:
         factor = epoch // step_size
         self.expertize = min(factor, len_noises - 1)
             
-    def exponential_schedule(self, epoch):
+    def exponential_schedule(self, epoch:int) -> None:
         """
         Exponential schedule for curriculum learning.
         """
@@ -103,6 +102,7 @@ class TrainingSchedule:
         # Fix it to max and min values stay between 0 and n_levels-1!
         self.expertize = min(n_levels-1, adjusted_trial) # This is a placeholder, needs proper implementation
         self.expertize = max(0, self.expertize) # Ensure expertize is not negative
+
 
 class DifficultyMeasurer():
     def __init__(self, config):
@@ -157,7 +157,7 @@ class DifficultyMeasurer():
         self.sorted_data = sorted(self.data.items(), key=lambda item: item[0])
         return self.sorted_data
     
-    def get_difficulty_OS(self, noise_level):
+    def get_difficulty_OS(self, noise_level:int) -> dict:
         """
         One-step curriculum method to get the data for TS based 
         on the current noise level only.
@@ -167,7 +167,7 @@ class DifficultyMeasurer():
         else:
             raise ValueError(f"Noise level {noise_level} not found in data.")
     
-    def get_difficulty_BS(self, noise_level):
+    def get_difficulty_BS(self, noise_level:int) -> dict:
         """
         Baby-step method to get the data for TS based on the noise 
         level in a cumulative manner.
@@ -184,11 +184,41 @@ class DifficultyMeasurer():
                 # TODO -> Verify it for all other experiments: 
                 else:
                     dict2 = self.data[ns]
-                    data_ns = concat_DoN_dirs(data_ns, dict2)
+                    data_ns = self.concat_DoN_dirs(data_ns, dict2)
 
             elif ns > noise_level:
                 break   
 
         return data_ns
-    
+
+    def _concat_DoN_dirs(data_1: dict, data_2: dict) -> dict:
+        """
+        Method to concatenate data dictionaries from two different domains of
+        a Domain of Necessity (DoN) problem.
+        
+        Args:
+            data_1 (dict): First data dictionary.
+            data_2 (dict): Second data dictionary.
+        Returns:
+            concatenated_data (dict): Concatenated data dictionary.
+        """
+
+        if 'xt' in data_1.keys():
+            s1 = data_1['x']
+            x1 = data_1['xt']
+            u1 = data_1['y']
+            s2 = data_2['x']
+            u2 = data_2['y']
+        else:
+            s1, x1 = data_1['x']
+            u1 = data_1['y']
+            s2, x2 = data_2['x']
+            u2 = data_2['y']
+
+        concatenated_data = {'x': np.concatenate((s1, s2), axis=0), 
+                            'xt': x1, 
+                            'y': np.concatenate((u1, u2), axis=0)}
+
+        return concatenated_data
+        
     

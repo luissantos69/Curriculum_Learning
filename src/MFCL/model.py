@@ -11,7 +11,7 @@ class MLP(nn.Module):
 
 
     @nn.compact
-    def __call__(self, x):
+    def __call__(self, x:jnp.ndarray) -> jnp.ndarray:
         init_ = nn.initializers.xavier_uniform()
         for i, fs in enumerate(self.layers):
             x = nn.Dense(fs, 
@@ -31,7 +31,9 @@ class DeepONet_MLP(nn.Module):
 
 
     @nn.compact
-    def __call__(self, branch_x, trunk_x):
+    def __call__(self, 
+                 branch_x:jnp.ndarray, 
+                 trunk_x:jnp.ndarray) -> jnp.ndarray:
 
         dtype_config = jnp.float32
         init = nn.initializers.xavier_uniform()
