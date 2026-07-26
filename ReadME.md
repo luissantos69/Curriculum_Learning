@@ -28,13 +28,6 @@ Curriculum learning (CL) is a training strategy that presents data in a meaningf
 | Heat Equation | 2D + time | DeepONet |
 | Burgers' Equation | 1D + time | DeepONet |
 
-## Future Work
-
-- Full validation of SPL on all predefined CL problems
-- Application to physics-informed neural networks (PINNs) and physics-informed neural operators (PINOs)
-
----
-
 ## Project Structure
 
 ```
@@ -76,6 +69,12 @@ Curriculum_Learning/
 └── TODO.md
 ```
 
+## Future Work
+
+- Full validation of SPL on all predefined CL problems
+- Application to physics-informed neural networks (PINNs) and physics-informed neural operators (PINOs)
+
+---
 ## Author
 
 [Luis Felipe dos Santos Ribeiro](mailto:luissantos@tecgraf.puc-rio.br)
