@@ -35,24 +35,45 @@ Curriculum learning (CL) is a training strategy that presents data in a meaningf
 
 ---
 
-## Quick Start
-
-```bash
-pip install -r requirements.txt
-python src/_run.py
-```
-
 ## Project Structure
 
 ```
 Curriculum_Learning/
-├── src/               # Core framework modules
-├── experiments/       # Experiment scripts
-├── configs/           # YAML configuration files
-├── tests/             # Unit tests
-├── notebooks/         # Jupyter notebooks for analysis
-├── data/              # Generated/processed/raw data
-└── results/           # Training outputs and plots
+├── src/
+│   └── MFCL/                      # Core package
+│       ├── __init__.py             # Public API exports
+│       ├── config.py               # Pydantic config models
+│       ├── curriculum.py           # Curriculum orquestration & schedulers
+│       ├── data.py                 # Data loading (synthetic regression, ODE, Darcy, Heat, Burgers)
+│       ├── model.py                # MLP and DeepONet architectures
+│       ├── trainer.py              # Training loop with curriculum learning
+│       ├── train_step.py           # Gradient step for MLP models
+│       ├── train_step_DoN.py       # Gradient step for DeepONet models
+│       ├── train_step_SPL.py       # SPL-specific training step & loss
+│       ├── run.py                  # Experiment entry point
+│       └── utils.py                # Plotting and data utilities
+├── tests/                          # Unit tests
+│   ├── test_config.py
+│   ├── test_curriculum.py
+│   ├── test_data.py
+│   ├── test_imports.py
+│   ├── test_models.py
+│   ├── test_train.py
+│   └── test_train_step.py
+├── experiments/                    # Experiment scripts and YAML configs (Private!)
+│   ├── _experiment_1.py
+│   ├── base_config.yaml
+│   ├── base_config_2.yaml
+│   ├── base_config_3.yaml
+│   └── base_config_SPL.yaml
+├── data/                           # (Private - soma data is provided upon author requesting!)
+│   ├── gen/                        # Generated data scripts
+│   ├── processed/                  # Preprocessed datasets (ODE, Darcy, Heat, Burgers)
+│   └── raw/                        # Raw input data
+├── pyproject.toml                  # Package metadata and dependencies
+├── requirements.txt
+├── README.md
+└── TODO.md
 ```
 
 ## Author
