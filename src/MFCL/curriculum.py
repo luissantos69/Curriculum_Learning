@@ -7,7 +7,7 @@ class Curriculum:
                  difficulty_measurer=None, 
                  training_scheduler=None):
         self.config = config
-        self.expertize = 0  # pra que isso? 
+        self.expertize = 0
         self.DM = difficulty_measurer
         self.TS = training_scheduler
         self.scheduler_rule = config.curriculum.curriculum_rule

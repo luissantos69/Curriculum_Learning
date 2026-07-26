@@ -147,9 +147,18 @@ def update_expertise(iter, config):
 
 def get_vstar(loss_vector, expertise, config):
     """
-        Compute the v_star vector based on the loss vector and expertise."""
+    Compute the v_star vector based on the loss vector and expertise.
+    
+    Args: 
+        loss_vector: The vector of losses for each sample.
+        expertise: The current expertise level.
+        config: Configuration object containing dataset parameters.
+
+    Returns:
+        v_star: The computed v_star vector.
+    """
     # TODO -> The next line is dependent on the v_star definition method, adjust it!
-    # Este é um caso (linear, mas deve ser generalizado)
+    # This is a simple case (linear, but should be generalized for other cases)
     v_star = jnp.ones_like(loss_vector) - loss_vector / (expertise + 1e-8)
     n_samples = config.dataset.num_samples
     
@@ -159,4 +168,3 @@ def get_vstar(loss_vector, expertise, config):
                        0.0)
 
     return v_star
-    ''

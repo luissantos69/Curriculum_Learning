@@ -298,9 +298,10 @@ def get_data_burgers(level:int,
     """"
     Function to load data for 1D space and time Burgers problem.
 
-    Ps) Essa função tem um dinâmica nova, ela pega os dados referentes ao level 
-    passado e faz um downscaling manual para o grid de trabalho definido por Gt. 
-
+    Ps) This function has a new dynamic, it takes the data related to
+    the level passed and does a manual downscaling for the working grid 
+    defined by Gt.
+    
     Args:
         level(int): level of difficulty to be loaded.
         num_samples(int): Number of samples to be loaded.
@@ -318,7 +319,7 @@ def get_data_burgers(level:int,
     assert Gt <= level_grid, \
         f"Gt must be <= to the level. Got Gt={Gt} > level={v_level.get(level, level)}."
     
-    gridTrabalho = Gt
+    workGrid = Gt
 
     pwd_folder = str(PWD) + r'\burgers_MF_data'
     inp_path = r'burgers_initial_conditions.npz'
@@ -373,9 +374,9 @@ def get_data_burgers(level:int,
     
     # Additional information: 
     timeSteps = 10
-    factor = s['u_vals'].shape[-1] // gridTrabalho
+    factor = s['u_vals'].shape[-1] // workGrid
 
-    xxx = jnp.arange(0, 2*jnp.pi, 2*jnp.pi/gridTrabalho)
+    xxx = jnp.arange(0, 2*jnp.pi, 2*jnp.pi/workGrid)
     ttt = jnp.linspace(0, 100., timeSteps)
     tt, xx = jnp.meshgrid(ttt, xxx, indexing='ij')
 
@@ -389,11 +390,11 @@ def get_data_burgers(level:int,
     
     if test:
         xt = x
-        xb = load_inputs['u0'][~ids_train, ::1024//gridTrabalho]
+        xb = load_inputs['u0'][~ids_train, ::1024//workGrid]
         u  = s['u_vals'][~ids_train, ::11, ::factor].reshape(num_samples, -1)
     else:
         xt = x
-        xb = load_inputs['u0'][ids_train, ::1024//gridTrabalho]
+        xb = load_inputs['u0'][ids_train, ::1024//workGrid]
         u  = s['u_vals'][ids_train, ::11, ::factor].reshape(num_samples, -1)
 
     return (jnp.array(xb), jnp.array(xt)), jnp.array(u)
