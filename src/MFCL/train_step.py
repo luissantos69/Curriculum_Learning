@@ -5,14 +5,6 @@ import optax
 from flax.training.train_state import TrainState
 import optax
 
-def create_train_state(rng, model, learning_rate, example_input):
-    params = model.init(rng, example_input)
-    tx = optax.adamw(learning_rate)
-    return TrainState.create(apply_fn=model.apply, params=params, tx=tx)
-
-def create_optimizer(lr):
-    return optax.adamw(lr)
-
 def loss_fn(params, apply_fn, batch):
     x, y = batch
     preds = apply_fn(params, x)

@@ -5,15 +5,20 @@ import jax.numpy as jnp
 import jax 
 
 class MLP(nn.Module):
-    hidden_dim: int
+    layers: Sequence[int]
     output_dim: int
+    activation: nn.activation = nn.activation.selu
+
 
     @nn.compact
-    def __call__(self, x):
-        x = nn.Dense(self.hidden_dim)(x)
-        x = nn.tanh(x)
-        x = nn.Dense(self.hidden_dim)(x)
-        x = nn.tanh(x)
+    def __call__(self, x:jnp.ndarray) -> jnp.ndarray:
+        init_ = nn.initializers.xavier_uniform()
+        for i, fs in enumerate(self.layers):
+            x = nn.Dense(fs, 
+                         name=f"layer_{i}",
+                         kernel_init=init_,
+                         dtype=jnp.float32)(x)
+            x = self.activation(x)
         x = nn.Dense(self.output_dim)(x)
         return x
 
@@ -21,15 +26,18 @@ class MLP(nn.Module):
 class DeepONet_MLP(nn.Module):
     branch_layers: Sequence[int]
     trunk_layers: Sequence[int]
-    #activation = jnp.sin
+    activation: nn.activation = nn.activation.selu
     output_dim: int = 1
 
+
     @nn.compact
-    def __call__(self, branch_x, trunk_x):
+    def __call__(self, 
+                 branch_x:jnp.ndarray, 
+                 trunk_x:jnp.ndarray) -> jnp.ndarray:
 
         dtype_config = jnp.float32
         init = nn.initializers.xavier_uniform()
-        activation = nn.activation.selu
+        activation = self.activation
        
         # Branch: 
         for i, fs in enumerate(self.branch_layers):
@@ -47,7 +55,8 @@ class DeepONet_MLP(nn.Module):
                                 dtype=dtype_config)(trunk_x)
             trunk_x = activation(trunk_x) # (ts, l)
         
-        result = jnp.einsum('ip, np -> in', branch_x, trunk_x)
+        result = jnp.einsum('ip, np -> in', 
+                            branch_x, trunk_x)
 
         # Add bias
         bias = self.param('output_bias', 

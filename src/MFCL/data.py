@@ -2,6 +2,9 @@ from jax import random
 import jax.numpy as jnp 
 import numpy as np 
 import os
+import pathlib
+
+PWD = pathlib.Path(__file__).parent.parent.parent / "data" / "processed"
 
 def generate_data(noise_level:int, num_samples:int=1000) -> tuple:
     """
@@ -17,13 +20,13 @@ def generate_data(noise_level:int, num_samples:int=1000) -> tuple:
     np.random.seed(int(42 * noise_level))  # For reproducibility
 
     x = np.random.uniform(-1, 1, size=(num_samples, 1))
-    y = np.sin(2 * np.pi * x) + noise_level * np.random.randn(num_samples, 1)
+    y = np.sin(2*np.pi*x) + noise_level * np.random.randn(num_samples,1)
     return jnp.array(x), jnp.array(y)
 
 
-def get_data(name:str, 
-             noise_level:int, num_samples:int = 1000, 
-             test:bool = False, core_data=None) -> tuple:
+def get_data(name:str, noise_level:int, num_samples:int = 1000, 
+             test:bool = False, core_data=None,
+             Gt:int = 64) -> tuple:
     """
     General function to load data based on the dataset name.
     
@@ -33,6 +36,7 @@ def get_data(name:str,
         num_samples(int): Number of samples to generate or load.
         test(bool): Whether to load test data or training data.
         core_data: Core data required for certain datasets.
+        Gt(int): Grid size for the data.
     """
 
     if name == 'simple_ode':
@@ -48,7 +52,7 @@ def get_data(name:str,
         x, y = generate_data(noise_level, num_samples)
         return {'x': x, 'y': y}
     elif name == 'burgers':
-        return get_data_burgers(noise_level, num_samples, test)
+        return get_data_burgers(noise_level, num_samples, test, Gt)
     else:
         raise ValueError(f"Dataset {name} not recognized.")
 
@@ -68,7 +72,8 @@ def get_data_ODE(level:int,
         ((branch, trunk), outputs): A tuple containing input data (s, x)
             and output data u.
     """
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
+    pwd = str(PWD) + r'\mf_data_ode_new'
+
     level_1 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_5.npz'
     level_2 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_10.npz'
     level_3 = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_50.npz'
@@ -129,8 +134,8 @@ def get_data_ODE_spl(level:int,
     Returns:
         tuple: Not defined yet.
     """
-    # TODO: Define this function properly later to inform the outputs.
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\mf_data_ode_new'
+    # TODO -> Implement it correctly! 
+    pwd = str(PWD) + r'\mf_data_ode_new'
     train_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_train.npz'
     test_path = fr'{pwd}\New_GRF_Euler_lf_0_1_Npts_100_SPL_test.npz'
 
@@ -162,7 +167,8 @@ def get_data_Darcy(level:int,
         ((s, y), P): A tuple containing input data (s, x) and 
         output pressure data P.
     """
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\data_darcy_ss_tx'
+    # TODO: Define this function properly later to inform the outputs.
+    pwd = str(PWD) + r'\data_darcy_ss_tx'
     k_folder = fr'{pwd}\k_fields_3_100_001_005_01.npz'
     u_folder = fr'{pwd}\u_solutions_3_100_001_005_01.npz'
 
@@ -227,9 +233,9 @@ def get_data_Heat(level:int,
     if core_data is not None:
         k_data, u_data = core_data
     else:
-        pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning'
-        k_folder = fr'{pwd}\heat_data_share\2D_heat_eq_alpha_Dirichlet.npy'
-        u_folder = fr'{pwd}\heat_data_share\2D_heat_eq_sol_Dirichlet.npy'
+        pwd = str(PWD) + r'\heat_MF_data'
+        k_folder = fr'{pwd}\2D_heat_eq_alpha_Dirichlet.npy'
+        u_folder = fr'{pwd}\2D_heat_eq_sol_Dirichlet.npy'
         k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
         u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
 
@@ -284,23 +290,22 @@ def get_data_Heat(level:int,
     return (jnp.array(s), jnp.array(x)), jnp.array(u)
 
 
-def get_data_burgers(level, 
-                     num_samples = 1000, 
-                     test = False, 
-                     core_data=None, 
-                     Gt = 64):
+def get_data_burgers(level:int, 
+                     num_samples:int = 1000, 
+                     test:bool = False, 
+                     Gt:int = 64):
 
     """"
     Function to load data for 1D space and time Burgers problem.
 
-    Ps) Essa função tem um dinâmica nova, ela pega os dados referentes ao level 
-    passado e faz um downscaling manual para o grid de trabalho definido por Gt. 
-
+    Ps) This function has a new dynamic, it takes the data related to
+    the level passed and does a manual downscaling for the working grid 
+    defined by Gt.
+    
     Args:
         level(int): level of difficulty to be loaded.
         num_samples(int): Number of samples to be loaded.
         test(bool): Whether to load test data or training data.
-        core_data: Core data if already loaded.
         Gt(int): Grid of trabalho (working grid).
 
     Returns:
@@ -309,10 +314,14 @@ def get_data_burgers(level,
     """
     from jax import random  
 
-    gridTrabalho = Gt
+    v_level = {1: 16, 2: 32, 3: 64, 4: 128, 5: 256, 6: 512, 7: 1024}
+    level_grid = v_level.get(level, level)
+    assert Gt <= level_grid, \
+        f"Gt must be <= to the level. Got Gt={Gt} > level={v_level.get(level, level)}."
+    
+    workGrid = Gt
 
-    pwd_folder = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\burgers_MF_data_1s'
-
+    pwd_folder = str(PWD) + r'\burgers_MF_data'
     inp_path = r'burgers_initial_conditions.npz'
 
     lv16  = r'burgers_solutions_nx16.npz'
@@ -365,9 +374,9 @@ def get_data_burgers(level,
     
     # Additional information: 
     timeSteps = 10
-    factor = s['u_vals'].shape[-1] // gridTrabalho
+    factor = s['u_vals'].shape[-1] // workGrid
 
-    xxx = jnp.arange(0, 2*jnp.pi, 2*jnp.pi/gridTrabalho)
+    xxx = jnp.arange(0, 2*jnp.pi, 2*jnp.pi/workGrid)
     ttt = jnp.linspace(0, 100., timeSteps)
     tt, xx = jnp.meshgrid(ttt, xxx, indexing='ij')
 
@@ -381,11 +390,11 @@ def get_data_burgers(level,
     
     if test:
         xt = x
-        xb = load_inputs['u0'][~ids_train, ::1024//gridTrabalho]
+        xb = load_inputs['u0'][~ids_train, ::1024//workGrid]
         u  = s['u_vals'][~ids_train, ::11, ::factor].reshape(num_samples, -1)
     else:
         xt = x
-        xb = load_inputs['u0'][ids_train, ::1024//gridTrabalho]
+        xb = load_inputs['u0'][ids_train, ::1024//workGrid]
         u  = s['u_vals'][ids_train, ::11, ::factor].reshape(num_samples, -1)
 
     return (jnp.array(xb), jnp.array(xt)), jnp.array(u)

@@ -1,3 +1,4 @@
+import pathlib
 import re
 import numpy as np
 import matplotlib.pyplot as plt
@@ -8,7 +9,7 @@ plt.rcParams['font.family'] = 'sans-serif'
 
 
 def plot_loss(train_loss:list, test_loss:list, config:dict, 
-              title:str = 'Loss_Plot', save:bool = True):
+              title:str = 'Loss_Plot', save:bool = True) -> None:
     """
     Method to plot the training and testing loss evolution.
     
@@ -36,7 +37,8 @@ def plot_loss(train_loss:list, test_loss:list, config:dict,
     plt.close()
  
 def reg_plot(u:list, u_hat:list, 
-             title:str='Regression Plot', save:bool = True):
+             title:str='Regression Plot', 
+             save:bool = True) -> None:
     """
     Method to create a regression plot comparing ground truth and predicted values.
    
@@ -58,7 +60,9 @@ def reg_plot(u:list, u_hat:list,
         plt.savefig(fr'./{title}.png', dpi=300, bbox_inches='tight')
     plt.close()
 
-def plot_preds_residuals(x, y, y_pred, title='Predictions_and_Residuals', save = True):
+def plot_preds_residuals(x, y, y_pred, 
+                         title='Predictions_and_Residuals', 
+                         save = True) -> None:
     """
     Method to plot predictions against true values and residuals.
     
@@ -90,7 +94,9 @@ def plot_preds_residuals(x, y, y_pred, title='Predictions_and_Residuals', save =
         fig.savefig(fr'./{title}.png', dpi=300, bbox_inches='tight')
     plt.close()
 
-def plot_expectogram(IDS: list, N_EPOCHS: int, N_SAMPLES: int):
+def plot_expectogram(IDS: list, 
+                     N_EPOCHS: int, 
+                     N_SAMPLES: int) -> None:
     """ 
     Method to plot the expectogram considering the selected samples over iterations.
     
@@ -125,46 +131,24 @@ def plot_expectogram(IDS: list, N_EPOCHS: int, N_SAMPLES: int):
 
     return fig
 
-def concat_DoN_dirs(data_1, data_2):
-    """
-    Method to concatenate data dictionaries from two different domains of
-    a Domain of Necessity (DoN) problem.
-    
-    Args:
-        data_1 (dict): First data dictionary.
-        data_2 (dict): Second data dictionary.
-    Returns:
-        concatenated_data (dict): Concatenated data dictionary.
-    """
-
-    if 'xt' in data_1.keys():
-        s1 = data_1['x']
-        x1 = data_1['xt']
-        u1 = data_1['y']
-        s2 = data_2['x']
-        u2 = data_2['y']
-    else:
-        s1, x1 = data_1['x']
-        u1 = data_1['y']
-        s2, x2 = data_2['x']
-        u2 = data_2['y']
-
-    concatenated_data = {'x': np.concatenate((s1, s2), axis=0), 
-                         'xt': x1, 
-                         'y': np.concatenate((u1, u2), axis=0)}
-
-    return concatenated_data
-
-def core_data_heat():
+def core_data_heat() -> tuple[np.ndarray, np.ndarray]:
     """ 
     Method for preparing core data for the heat problem and 
     enhancing loading process.
     """
     import jax.numpy as jnp
-    pwd = r'C:\Users\Luis\Documents\GitHub\Curriculum_Learning\Curriculum_Learning'
+    from pathlib import Path
+
+    PWD = Path(__file__).parent.parent.parent / "data" / "processed"
+
+    pwd = str(PWD) + r'\heat_MF_data'
     k_folder = fr'{pwd}\2D_heat_eq_alpha_Dirichlet.npy'
     u_folder = fr'{pwd}\2D_heat_eq_sol_Dirichlet.npy'
 
-    k_data = jnp.load(k_folder, mmap_mode = 'r+', allow_pickle=True)
-    u_data = jnp.load(u_folder, mmap_mode = 'r+', allow_pickle=True)
+    k_data = jnp.load(k_folder, 
+                      mmap_mode = 'r+', 
+                      allow_pickle=True)
+    u_data = jnp.load(u_folder, 
+                      mmap_mode = 'r+', 
+                      allow_pickle=True)
     return k_data, u_data

@@ -1,0 +1,299 @@
+import logging
+from functools import partial
+from time import time
+from typing import Any
+import jax
+import jax.numpy as jnp
+from flax.training.train_state import TrainState
+import optax
+from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
+from .data import get_data
+from .config import Config
+
+logging.basicConfig(level=logging.INFO, 
+                    format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
+
+SHAPES = {
+    "simple_ode":       {"branch": (1, 100), "trunk": (1, 1)},
+    "darcy":            {"branch": (1, 512), "trunk": (1, 1)},
+    "heat":             {"branch": (1, 1),   "trunk": (1, 3)},
+    "burgers":          {"branch": (1, 64),  "trunk": (1, 2)},
+}
+
+
+class StateInitializer:
+    def __init__(self, config: Config, model: Any):
+        self.config = config
+        self.model = model
+        self.optimizer = optax.adamw(learning_rate=self.config.training.learning_rate)
+        self.trainKey = jax.random.PRNGKey(self.config.training.seed)
+
+    def create(self) -> TrainState:
+        if self.config.curriculum.is_don is False:
+            return self._init_mlp()
+        return self._init_deeponet()
+
+    def _init_mlp(self):
+        dummy = jnp.empty((1, self.config.model.hidden_dim))
+        init_rng, _ = jax.random.split(self.trainKey)
+        variables = self.model.init({"params": init_rng}, dummy)
+        params = variables.pop("params")
+        state = TrainState.create(apply_fn=self.model.apply,
+                                  params=params,
+                                  tx=self.optimizer)
+        return state
+
+    def _init_deeponet(self):
+        shape = SHAPES[self.config.dataset.type]
+        branch_dummy = jnp.empty(shape["branch"])
+        trunk_dummy = jnp.ones(shape["trunk"])
+        init_rng, _ = jax.random.split(self.trainKey)
+        variables = self.model.init({"params": init_rng}, 
+                                    branch_dummy, trunk_dummy)
+        params = variables.pop("params")
+        state = TrainState.create(apply_fn=self.model.apply,
+                                  params=params,
+                                  tx=self.optimizer)
+        return state
+
+
+class BatchSampler:
+    def __init__(self, config: Config):
+        self.config = config
+
+    def sample(self, key, x_branch, curriculum):
+        if self.config.curriculum.dm_type == "baby_step":
+            return self._baby_step(key, x_branch, curriculum)
+        return self._random(key, x_branch)
+
+    def _random(self, key, x_branch):
+        bs = min(self.config.training.batch_size, x_branch.shape[0])
+        idx = jax.random.choice(key, x_branch.shape[0], (bs,), replace=False)
+        return idx
+
+    def _baby_step(self, key, x_branch, curriculum):
+        expertise = int(jnp.ceil(curriculum.TS.expertize))
+        batchSize = min(self.config.training.batch_size, x_branch.shape[0])
+        noise_levels = self.config.dataset.noise_levels
+        numberOfLevels = len(noise_levels)
+        num_samples = self.config.dataset.num_samples
+        if isinstance(num_samples, int):
+            num_samples = numberOfLevels * [num_samples]
+        totalSamplesCounts = [sum(num_samples[:i+1]) for i in range(numberOfLevels)]
+        
+        for e in range(0, expertise+1):
+            w_e = jnp.full(num_samples[e], 1.0 / totalSamplesCounts[e])
+            if e == 0:
+                weights = jnp.full(num_samples[0], 1.0 / totalSamplesCounts[0])
+            else:
+                weights = jnp.concatenate([weights, w_e])
+
+        probabilities = weights / jnp.sum(weights)
+        batchIds = jax.random.choice(key,
+                                     totalSamplesCounts[expertise],
+                                     shape=(batchSize,),
+                                     replace=False, 
+                                     p=probabilities)
+        return batchIds
+
+
+class MetricsLogger:
+    def __init__(self, config: Config):
+        self.log_interval = config.log.log_interval
+        self.train_losses = []
+        self.test_losses = []
+
+    def should_log(self, epoch):
+        return epoch % self.log_interval == 0
+
+    def log_spl(self, epoch, lambda_t, loss, test_loss, loss_memory, v_memory, idx, v_batch):
+        v_memory = v_memory.at[idx].set(v_batch)
+        loss_clean = loss_memory[~jnp.isinf(loss_memory)]
+        avg_loss = jnp.mean(loss_clean ** 2)
+        self._print(epoch, lambda_t, avg_loss, test_loss)
+        self.train_losses.append(loss_memory)
+        self.test_losses.append(test_loss)
+        return v_memory
+
+    def log_predefined(self, epoch, expertise, loss, test_loss):
+        self._print(epoch, expertise, loss, test_loss)
+        self.train_losses.append(loss)
+        self.test_losses.append(test_loss)
+
+    def _print(self, epoch, level, loss, test_loss):
+        logger.info("Iteration: %d, Expertise: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
+
+
+def _build_curriculum(config: Config) -> Curriculum:
+    dm = DifficultyMeasurer(config)
+    ts = TrainingSchedule(config, difficulty_measurer=dm)
+    cl = Curriculum(config, training_scheduler=ts, difficulty_measurer=dm)
+    return cl
+
+
+def _build_batch(config:Config, 
+                 curriculum: Curriculum, 
+                 epoch: int) -> tuple:
+    """
+    Build a batch of data based on the current curriculum and epoch.
+
+    Args:
+        config (Config): The configuration object.
+        curriculum (Curriculum): The curriculum object.
+        epoch (int): The current epoch number.
+    Returns:
+        tuple: A tuple containing the input data and labels for the batch.
+    """
+    if config.curriculum.ts_type == "SPL":
+        train_data = get_data(
+            name=config.dataset.type,
+            noise_level=config.dataset.noise_levels[0],
+            num_samples=config.dataset.num_samples,
+            test=False,
+        )
+        (x_branch, x_trunk), y = train_data
+        return (x_branch, x_trunk), y
+
+    train_data = curriculum.get_data_for_expertize()
+    X = (train_data["x"], train_data.get("xt", None))
+    y = train_data["y"]
+    return X, y
+
+
+def _load_test_data(config: Config) -> tuple:
+    """
+    Load the test data based on the configuration.
+
+    Args:
+        config (Config): The configuration object.
+
+    Returns:
+        tuple: A tuple containing the test data.
+    """
+    n_s = config.dataset.num_samples
+    num_samples = n_s if isinstance(n_s, int) else n_s[-1]
+    test_data = get_data(
+        name=config.dataset.type,
+        noise_level=config.dataset.noise_levels[-1],
+        num_samples=num_samples,
+        test=True,
+    )
+    (s, x), u = test_data
+    return (s, x), u
+
+
+def train(model, config: Config) -> tuple[TrainState, dict]:
+    """
+    General training function that handles different training strategies
+    based on the configuration file.
+
+    Args:
+        model (nn.Module): The AI model to train (MLP or DeepONet).
+        config (Config): The configuration object containing 
+        training parameters.
+
+    Returns:
+        (state, metrics): A tuple containing the trained model state 
+        and a dictionary of training metrics.
+    """
+    if config.curriculum.is_don:
+        if config.curriculum.ts_type == "SPL":
+            from .train_step_SPL import SPL_train_step_DON as train_step_fn
+        else:
+            from .train_step_DoN import train_step as train_step_fn
+    else:
+        from .train_step import train_step as train_step_fn
+
+    curriculum = _build_curriculum(config)
+    state = StateInitializer(config, model).create()
+    if config.training.state is not None:
+        state = config.training.state
+
+    if config.curriculum.ts_type == "SPL":
+        train_step_fn = partial(train_step_fn, config=config)
+
+    train_steper = jax.jit(train_step_fn, static_argnames=("apply_fn",))
+    model_fn = jax.jit(model.apply)
+
+    x_test, y_test = _load_test_data(config)
+
+    if config.curriculum.ts_type == "SPL":
+        spl_train_data = _build_batch(config, curriculum, epoch=0)
+        N = config.dataset.num_samples
+        if isinstance(N, list):
+            N = sum(N)
+        loss_memory = jnp.full((N,), jnp.inf)
+        v_memory = jnp.zeros((N,))
+
+    metrics_logger = MetricsLogger(config)
+    v_mem_log, loss_mem_log = [], []
+
+    for epoch in range(config.training.num_epochs):
+        curriculum.update_rule(epoch)
+
+        X, y = _build_batch(config, curriculum, epoch)
+        x_branch, x_trunk = X
+        key_train = jax.random.PRNGKey(config.training.seed + epoch)
+
+        idx = BatchSampler(config).sample(key_train, x_branch, curriculum)
+        batch = ((x_branch[idx], x_trunk), y[idx])
+
+        tic = time()
+        if config.curriculum.ts_type == "SPL":
+            _, state, loss_memory, loss, lambda_t, v_batch, _, _ = train_steper(
+                state=state,
+                apply_fn=model_fn,
+                batch=batch,
+                iteration=epoch,
+                batch_idx=idx,
+                loss_memory=loss_memory,
+            )
+            tac = time() - tic
+            if metrics_logger.should_log(epoch):
+                v_memory = metrics_logger.log_spl(
+                    epoch, lambda_t, loss, _eval_test(model_fn, state, x_test, y_test, config),
+                    loss_memory, v_memory, idx, v_batch,
+                )
+                v_mem_log.append(v_memory)
+                loss_mem_log.append(loss_memory)
+                logger.debug("Time per iteration: %.3e seconds", tac)
+        else:
+            _, state, loss = train_steper(state, model_fn, batch)
+            tac = time() - tic
+            if metrics_logger.should_log(epoch):
+                metrics_logger.log_predefined(
+                    epoch, curriculum.TS.expertize, loss,
+                    _eval_test(model_fn, state, x_test, y_test, config),
+                )
+                logger.debug("Time per iteration: %.3e seconds", tac)
+
+    return state, {
+        "train": metrics_logger.train_losses,
+        "test": metrics_logger.test_losses,
+        "v_memory": v_mem_log,
+        "loss_memory": loss_mem_log,
+        "config": config,
+    }
+
+
+def _eval_test(model_fn, state, x_test, y_test, config):
+    """
+    Evaluate the model on the test data.
+
+    Args:
+        model_fn: The model function.
+        state: The current state of the model.
+        x_test: The test input data.
+        y_test: The test labels.
+        config: The configuration object.
+
+    Returns:
+        float: The mean squared error of the predictions.
+    """
+    if config.curriculum.is_don:
+        pred = model_fn({"params": state.params}, x_test[0], x_test[1])
+    else:
+        pred = model_fn(state.params, x_test)
+    return jnp.mean((pred - y_test) ** 2)
