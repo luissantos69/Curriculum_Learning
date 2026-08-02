@@ -79,6 +79,10 @@ class BatchSampler:
         noise_levels = self.config.dataset.noise_levels
         numberOfLevels = len(noise_levels)
         num_samples = self.config.dataset.num_samples
+        a = noise_levels
+        b = self.config.dataset.num_samples
+        num_samples = [b[i-1] for i in a]      
+
         if isinstance(num_samples, int):
             num_samples = numberOfLevels * [num_samples]
         totalSamplesCounts = [sum(num_samples[:i+1]) for i in range(numberOfLevels)]

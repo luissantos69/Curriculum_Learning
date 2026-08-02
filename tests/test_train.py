@@ -26,7 +26,7 @@ def minimal_config():
         "dataset": {
             "type": "simple_ode",
             "noise_levels": [1, 2],
-            "num_samples": 4,
+            "num_samples": [4, 4],
         },
         "log": {"save_dir": "", "log_interval": 5},
         "case": {"name": "test"},

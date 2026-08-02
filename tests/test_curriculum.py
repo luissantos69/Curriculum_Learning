@@ -20,7 +20,7 @@ def config():
         },
         "dataset": {"type": "synthetic_regression", 
                     "noise_levels": [0.1, 0.2, 0.3, 0.4], 
-                    "num_samples": 10},
+                    "num_samples": [10, 10, 10, 10]},
         "log": {"log_interval": 10},
         "case": {"name": "test"},
     }

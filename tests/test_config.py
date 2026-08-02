@@ -8,7 +8,7 @@ def test_config_from_dict():
         "model": {"hidden_dim": 32, "output_dim": 2, "layers": 4},
         "training": {"batch_size": 64, "num_epochs": 500, "learning_rate": 0.01, "seed": 7},
         "curriculum": {"dm_type": "baby_step", "curriculum_rule": "discrete", "is_don": False},
-        "dataset": {"type": "synthetic_regression", "noise_levels": [0.1, 0.5], "num_samples": 50},
+        "dataset": {"type": "synthetic_regression", "noise_levels": [0.1, 0.5], "num_samples": [50, 50]},
         "log": {"save_dir": "tests/", "log_interval": 50},
         "case": {"name": "test_case"},
     }
@@ -25,7 +25,7 @@ def test_config_from_dict():
     assert config.curriculum.is_don is False
     assert config.dataset.type == "synthetic_regression"
     assert config.dataset.noise_levels == [0.1, 0.5]
-    assert config.dataset.num_samples == 50
+    assert config.dataset.num_samples == [50, 50]
 
 
 def test_config_defaults():
