@@ -61,3 +61,17 @@ def test_DoN_should_run_without_errors_bs(minimal_config, tiny_model):
     assert "train" in logs
     assert "test" in logs
     assert len(logs["train"]) > 0
+
+
+def test_DoN_should_run_without_errors_spl(minimal_config, tiny_model):
+    minimal_config = get_config(configDict=minimal_config, 
+                                configPath=None)
+    minimal_config.curriculum.dm_type = "one_pass"
+    minimal_config.curriculum.ts_type = "SPL"
+    state, logs = train(tiny_model, minimal_config)
+    
+    assert state is not None
+    assert hasattr(state, "params")
+    assert "train" in logs
+    assert "test" in logs
+    assert len(logs["train"]) > 0
