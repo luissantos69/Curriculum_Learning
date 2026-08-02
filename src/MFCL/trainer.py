@@ -9,6 +9,7 @@ import optax
 from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
 from .data import get_data
 from .config import Config
+from .train_step_unified import train_step, SPL_train_step
 
 logging.basicConfig(level=logging.INFO, 
                     format="%(asctime)s - %(levelname)s - %(message)s")
@@ -112,7 +113,7 @@ class MetricsLogger:
         v_memory = v_memory.at[idx].set(v_batch)
         loss_clean = loss_memory[~jnp.isinf(loss_memory)]
         avg_loss = jnp.mean(loss_clean ** 2)
-        self._print(epoch, lambda_t, avg_loss, test_loss)
+        self._print_spl(epoch, lambda_t, avg_loss, test_loss)
         self.train_losses.append(loss_memory)
         self.test_losses.append(test_loss)
         return v_memory
@@ -124,6 +125,9 @@ class MetricsLogger:
 
     def _print(self, epoch, level, loss, test_loss):
         logger.info("Iteration: %d, Expertise: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
+
+    def _print_spl(self, epoch, level, loss, test_loss):
+        logger.info("Iteration: %d, Aging: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
 
 
 def _build_curriculum(config: Config) -> Curriculum:
@@ -146,20 +150,37 @@ def _build_batch(config:Config,
     Returns:
         tuple: A tuple containing the input data and labels for the batch.
     """
-    if config.curriculum.ts_type == "SPL":
-        train_data = get_data(
-            name=config.dataset.type,
-            noise_level=config.dataset.noise_levels[0],
-            num_samples=config.dataset.num_samples,
-            test=False,
-        )
-        (x_branch, x_trunk), y = train_data
-        return (x_branch, x_trunk), y
+    if config.curriculum.ts_type == "SPL":        
+        return _concat_data(config)
 
     train_data = curriculum.get_data_for_expertize()
     X = (train_data["x"], train_data.get("xt", None))
     y = train_data["y"]
     return X, y
+
+
+def _concat_data(config: Config):
+    # stack data:
+    nLevels = len(config.dataset.noise_levels)
+    numSamples = config.dataset.num_samples
+    if isinstance(config.dataset.num_samples, int):
+        numSamples = nLevels * [numSamples]
+    for level in range(nLevels):
+        train_data = get_data(
+            name=config.dataset.type,
+            noise_level=config.dataset.noise_levels[level],
+            num_samples=numSamples[level],
+            test=False
+        )
+        (x_branch, x_trunk), y = train_data
+        if level == 0:
+            X_branch = x_branch
+            Y = y
+        else:
+            X_branch = jnp.concatenate([X_branch, x_branch], axis=0)
+            Y = jnp.concatenate([Y, y], axis=0)
+
+    return (X_branch, x_trunk), Y
 
 
 def _load_test_data(config: Config) -> tuple:
@@ -198,28 +219,25 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
         (state, metrics): A tuple containing the trained model state 
         and a dictionary of training metrics.
     """
-    if config.curriculum.is_don:
-        if config.curriculum.ts_type == "SPL":
-            from .train_step_SPL import SPL_train_step_DON as train_step_fn
-        else:
-            from .train_step_DoN import train_step as train_step_fn
+    is_spl = config.curriculum.ts_type == "SPL"
+    if is_spl:
+        train_step_fn = partial(SPL_train_step, config=config)
     else:
-        from .train_step import train_step as train_step_fn
+        train_step_fn = partial(train_step, is_don=config.curriculum.is_don)
 
     curriculum = _build_curriculum(config)
     state = StateInitializer(config, model).create()
     if config.training.state is not None:
         state = config.training.state
 
-    if config.curriculum.ts_type == "SPL":
-        train_step_fn = partial(train_step_fn, config=config)
-
     train_steper = jax.jit(train_step_fn, static_argnames=("apply_fn",))
     model_fn = jax.jit(model.apply)
 
-    x_test, y_test = _load_test_data(config)
+    (x_Branch_test, xTrunk_test), y_test = _load_test_data(config)
+    x_Branch_test = curriculum.DM._norm_data(x_Branch_test)
+    x_test = (x_Branch_test, xTrunk_test)
 
-    if config.curriculum.ts_type == "SPL":
+    if is_spl:
         spl_train_data = _build_batch(config, curriculum, epoch=0)
         N = config.dataset.num_samples
         if isinstance(N, list):
@@ -233,15 +251,33 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
     for epoch in range(config.training.num_epochs):
         curriculum.update_rule(epoch)
 
-        X, y = _build_batch(config, curriculum, epoch)
+        # Create a rule that split lr by 2 every 1000 epochs
+        # if epoch % 1000 == 0 and epoch > 0:
+        #     new_lr = config.training.learning_rate * (0.5)
+        #     new_lr = max(new_lr, 1e-5) 
+        #     state = state.replace(
+        #         tx=optax.adamw(learning_rate=new_lr)
+        #     )
+        #     logger.info("Learning rate updated to: %.3e", new_lr)
+            
+        #     config.training.learning_rate = new_lr
+
+        if is_spl:
+            X, y = spl_train_data
+        else:       
+            X, y = _build_batch(config, curriculum, epoch)
+
         x_branch, x_trunk = X
+
+        # norm data
+        x_branch = curriculum.DM._norm_data(x_branch)
         key_train = jax.random.PRNGKey(config.training.seed + epoch)
 
         idx = BatchSampler(config).sample(key_train, x_branch, curriculum)
         batch = ((x_branch[idx], x_trunk), y[idx])
 
         tic = time()
-        if config.curriculum.ts_type == "SPL":
+        if is_spl:
             _, state, loss_memory, loss, lambda_t, v_batch, _, _ = train_steper(
                 state=state,
                 apply_fn=model_fn,
@@ -252,8 +288,9 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
             )
             tac = time() - tic
             if metrics_logger.should_log(epoch):
+                _evaluation = _eval_test(model_fn, state, x_test, y_test, config)
                 v_memory = metrics_logger.log_spl(
-                    epoch, lambda_t, loss, _eval_test(model_fn, state, x_test, y_test, config),
+                    epoch, lambda_t, loss, _evaluation,
                     loss_memory, v_memory, idx, v_batch,
                 )
                 v_mem_log.append(v_memory)
@@ -275,6 +312,7 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
         "v_memory": v_mem_log,
         "loss_memory": loss_mem_log,
         "config": config,
+        "curriculum": curriculum
     }
 
 

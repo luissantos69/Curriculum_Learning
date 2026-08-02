@@ -35,6 +35,8 @@ class Curriculum:
         else:
             raise NotImplementedError("Exponential schedule is not implemented yet.")
 
+        self.expertize = self.TS.expertize
+
     def get_data_for_expertize(self):
         """ 
         This method returns the data for the current expertize level.
@@ -105,10 +107,12 @@ class TrainingSchedule:
 
 
 class DifficultyMeasurer():
+    SCALER = 'min_max'
     def __init__(self, config):
         self.config = config
         self.core_data = None
         self.data = self.get_data() 
+        self.stats = self._get_stats()
         self.sorted_data = self.sort_data()
         self.noise_levels = self.config.dataset.noise_levels
         self.type = config.curriculum.dm_type
@@ -144,10 +148,32 @@ class DifficultyMeasurer():
                     num_samples=self.config.dataset.num_samples, 
             )
             (x, xt), y = data_
-            
             self.data[noise] = {'x':x, 'xt':xt, 'y':y}
-
         return self.data
+    
+    def _norm_data(self, x):
+        if self.SCALER == 'min_max':
+            _min = self.stats['min']
+            _max = self.stats['max']
+            assert len(_min) == x.shape[1] and len(_max) == x.shape[1]
+            return -1.0 + (2.0 * (x-_min)/(_max-_min))
+        elif self.SCALER == 'standardize':
+            _mean = self.stats['mean']
+            _std = self.stats['std']
+            assert len(_mean) == x.shape[1] and len(_std) == x.shape[1]
+            return x-_mean/_std
+        else:
+            print('Data not normalized!!!')
+            raise x
+        
+    def _get_stats(self, reference:int=0):
+        controlLevel = self.config.dataset.noise_levels[reference]
+        _min = np.min(self.data[controlLevel]['x'], axis=0)
+        _max = np.max(self.data[controlLevel]['x'], axis=0)
+        _mean= np.mean(self.data[controlLevel]['x'], axis=0)
+        _std = np.std(self.data[controlLevel]['x'], axis=0)
+        stats = {'min':_min, 'max':_max, 'mean':_mean, 'std':_std}
+        return stats 
     
     def sort_data(self):
         """
@@ -184,14 +210,14 @@ class DifficultyMeasurer():
                 # TODO -> Verify it for all other experiments: 
                 else:
                     dict2 = self.data[ns]
-                    data_ns = self.concat_DoN_dirs(data_ns, dict2)
+                    data_ns = self._concat_DoN_dirs(data_ns, dict2)
 
             elif ns > noise_level:
                 break   
 
         return data_ns
 
-    def _concat_DoN_dirs(data_1: dict, data_2: dict) -> dict:
+    def _concat_DoN_dirs(self, data_1: dict, data_2: dict) -> dict:
         """
         Method to concatenate data dictionaries from two different domains of
         a Domain of Necessity (DoN) problem.

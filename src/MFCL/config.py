@@ -9,6 +9,8 @@ class CurriculumParams(BaseModel):
     initial_rate: float = 0.25
     expertise_0: float = 10.0
     final_percent: float = 0.8
+    moving_average: float = 0.9
+    root_p: float = 2.0
 
 
 class CurriculumConfig(BaseModel):
