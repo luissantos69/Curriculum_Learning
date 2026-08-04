@@ -24,8 +24,8 @@ def _predict(params: PyTree, apply_fn,
     if is_don:
         (x, xt), _ = batch
         return apply_fn({'params': params}, x, xt)
-    x, _ = batch
-    return apply_fn(params, x)
+    (x, _), _ = batch
+    return apply_fn({'params': params}, x)
 
 
 def loss_fn(params: PyTree, apply_fn, 

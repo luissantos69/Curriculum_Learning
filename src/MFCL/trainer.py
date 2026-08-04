@@ -21,6 +21,7 @@ SHAPES = {
     "darcy":            {"branch": (1, 512), "trunk": (1, 1)},
     "heat":             {"branch": (1, 1),   "trunk": (1, 3)},
     "burgers":          {"branch": (1, 64),  "trunk": (1, 2)},
+    "synthetic_regression": {"layers": (1, 1)}
 }
 
 
@@ -37,7 +38,8 @@ class StateInitializer:
         return self._init_deeponet()
 
     def _init_mlp(self):
-        dummy = jnp.empty((1, self.config.model.hidden_dim))
+        shape = SHAPES[self.config.dataset.type]
+        dummy = jnp.empty(shape["layers"])
         init_rng, _ = jax.random.split(self.trainKey)
         variables = self.model.init({"params": init_rng}, dummy)
         params = variables.pop("params")
@@ -337,5 +339,5 @@ def _eval_test(model_fn, state, x_test, y_test, config):
     if config.curriculum.is_don:
         pred = model_fn({"params": state.params}, x_test[0], x_test[1])
     else:
-        pred = model_fn(state.params, x_test)
+        pred = model_fn({"params": state.params}, x_test[0])
     return jnp.mean((pred - y_test) ** 2)
