@@ -16,8 +16,7 @@ class MLP(nn.Module):
         for i, fs in enumerate(self.layers):
             x = nn.Dense(fs, 
                          name=f"layer_{i}",
-                         kernel_init=init_,
-                         dtype=jnp.float32)(x)
+                         kernel_init=init_)(x)
             x = self.activation(x)
         x = nn.Dense(self.output_dim)(x)
         return x

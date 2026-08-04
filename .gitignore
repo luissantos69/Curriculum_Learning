@@ -20,3 +20,4 @@ src/multifidelity_curriculum_learning.egg-info
 # Add examples and notebooks to the ignore list
 !examples/simple_ode.ipynb
 !examples/burgers.ipynb
+!examples/simpleMLP.ipynb

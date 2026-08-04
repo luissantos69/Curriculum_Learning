@@ -17,11 +17,38 @@ def generate_data(noise_level:int, num_samples:int=1000) -> tuple:
     Returns:
         (x, y): A tuple containing input data x and output data y.
     """
-    np.random.seed(int(42 * noise_level))  # For reproducibility
+    key = int(42 * noise_level)  # For reproducibility
+    key = random.PRNGKey(key)
+    
+    if type(num_samples) is not list:
+        num_samples = 3 * [num_samples]
+        
+    num_samples = num_samples[noise_level - 1]  # Adjusting to the level
 
-    x = np.random.uniform(-1, 1, size=(num_samples, 1))
-    y = np.sin(2*np.pi*x) + noise_level * np.random.randn(num_samples,1)
-    return jnp.array(x), jnp.array(y)
+    if noise_level == 1:
+        x = random.uniform(key, shape=(num_samples, 1),
+                           minval=-1.0, maxval=1.0)
+        _noise = 0.1 * random.normal(key, shape=(num_samples, 1))
+        y = jnp.sin(2*jnp.pi*x) + _noise
+    elif noise_level == 0:
+        x = random.uniform(key, shape=(num_samples, 1),
+                           minval=-1.0, maxval=1.0)
+        _noise = 0.0 * random.normal(key, shape=(num_samples, 1))
+        y = jnp.sin(2*jnp.pi*x) + _noise
+    elif noise_level == 2:
+        x = random.uniform(key, shape=(num_samples, 1),
+                           minval=-1.0, maxval=1.0)
+        _noise = 0.01 * random.normal(key, shape=(num_samples, 1))
+        y = jnp.sin(2*jnp.pi*x) + _noise
+    elif noise_level == 3:
+        x = random.uniform(key, shape=(num_samples, 1),
+                           minval=-1.0, maxval=1.0)
+        _noise = 0.001 * random.normal(key, shape=(num_samples, 1))
+        y = jnp.sin(2*jnp.pi*x) + _noise
+    else:
+        raise ValueError()
+    
+    return x, y
 
 
 def get_data(name:str, noise_level:int, num_samples:int = 1000, 
@@ -50,7 +77,7 @@ def get_data(name:str, noise_level:int, num_samples:int = 1000,
                              core_data=core_data)
     elif name == 'synthetic_regression':
         x, y = generate_data(noise_level, num_samples)
-        return {'x': x, 'y': y}
+        return (jnp.array(x), 0.0), jnp.array(y)
     elif name == 'burgers':
         return get_data_burgers(noise_level, num_samples, test, Gt)
     else:
