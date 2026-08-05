@@ -4,6 +4,8 @@ A plug-and-play framework for training neural operators and ML models using mult
 
 **Author:** [Luis Felipe dos Santos Ribeiro](mailto:luissantos@tecgraf.puc-rio.br)
 
+**Version:** 1.0.0 · **License:** [MIT](LICENSE) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+
 ---
 
 ## Overview
@@ -36,14 +38,11 @@ Curriculum_Learning/
 │   └── MFCL/                      # Core package
 │       ├── __init__.py             # Public API exports
 │       ├── config.py               # Pydantic config models
-│       ├── curriculum.py           # Curriculum orquestration & schedulers
+│       ├── curriculum.py           # Curriculum orchestration & schedulers
 │       ├── data.py                 # Data loading (synthetic regression, ODE, Darcy, Heat, Burgers)
 │       ├── model.py                # MLP and DeepONet architectures
 │       ├── trainer.py              # Training loop with curriculum learning
-│       ├── train_step.py           # Gradient step for MLP models
-│       ├── train_step_DoN.py       # Gradient step for DeepONet models
-│       ├── train_step_SPL.py       # SPL-specific training step & loss
-│       ├── run.py                  # Experiment entry point
+│       ├── trainStep.py            # Gradient steps (predefined + SPL)
 │       └── utils.py                # Plotting and data utilities
 ├── tests/                          # Unit tests
 │   ├── test_config.py
@@ -53,6 +52,7 @@ Curriculum_Learning/
 │   ├── test_models.py
 │   ├── test_train.py
 │   └── test_train_step.py
+├── examples/                       # Jupyter notebooks per validated problem
 ├── experiments/                    # Experiment scripts and YAML configs (Private!)
 │   ├── _experiment_1.py
 │   ├── base_config.yaml
@@ -66,8 +66,17 @@ Curriculum_Learning/
 ├── pyproject.toml                  # Package metadata and dependencies
 ├── requirements.txt
 ├── README.md
+├── CHANGELOG.md                    # Release history
 └── TODO.md
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+
+## License
+
+Distributed under the MIT License. See `LICENSE` for more information.
 
 ## Future Work
 

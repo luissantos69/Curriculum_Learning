@@ -8,9 +8,10 @@ name="multifidelity_curriculum_learning"
 authors=[
     {name="Luis Felipe dos Santos Ribeiro", email="englfsantosr@gmail.com"}
 ]
-version="0.1.0"
+version="1.0.0"
 description="Multifidelity Curriculum Learning framework for training ML models"
 readme = "README.md"
+license = "MIT"
 requires-python=">=3.10"
 dependencies=[
     "numpy",
@@ -34,7 +35,7 @@ dev = ["pytest", "ruff", "mypy"]
 
 
 [project.urls]
-Repository = "https://github.com/Centrum-IntelliPhysics/MultifidelityCurriculumLearning"
+Repository = "https://github.com/luissantos69/Curriculum_Learning"
 
 
 [tool.ruff]

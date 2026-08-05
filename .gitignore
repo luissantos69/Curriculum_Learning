@@ -4,9 +4,23 @@
 *.xlsx
 *.npz
 
+# Python
+*.py[cod]
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Test / lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
 # Ignore all log files and virtual environment directories:
 ._venv_cl
-__pycache__
 .vscode
 data
 results
@@ -16,6 +30,7 @@ toRepo
 TODO.md
 estudos.md
 src/multifidelity_curriculum_learning.egg-info
+site
 
 # Add examples and notebooks to the ignore list
 !examples/simple_ode.ipynb
