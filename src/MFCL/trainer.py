@@ -258,15 +258,16 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
         curriculum.update_rule(epoch)
 
         # Create a rule that split lr by 2 every 1000 epochs
-        # if epoch % 1000 == 0 and epoch > 0:
-        #     new_lr = config.training.learning_rate * (0.5)
-        #     new_lr = max(new_lr, 1e-5) 
-        #     state = state.replace(
-        #         tx=optax.adamw(learning_rate=new_lr)
-        #     )
-        #     logger.info("Learning rate updated to: %.3e", new_lr)
-            
-        #     config.training.learning_rate = new_lr
+        if config.training.lr_scheduler == "byHalf":
+            if epoch % config.training.lr_half_interval == 0 and epoch > 0:
+                new_lr = config.training.learning_rate * (0.5)
+                new_lr = max(new_lr, config.training.lr_min) 
+                state = state.replace(
+                    tx=optax.adamw(learning_rate=new_lr)
+                )
+        
+                config.training.learning_rate = new_lr
+                logger.debug("Learning rate updated @ epoch %d to: %.3e", epoch, new_lr)            
 
         if is_spl:
             X, y = spl_train_data

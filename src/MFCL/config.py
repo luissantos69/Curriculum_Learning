@@ -25,6 +25,9 @@ class TrainingConfig(BaseModel):
     batch_size: int = 32
     num_epochs: int = 1000
     learning_rate: float = 0.001
+    lr_scheduler: Literal["static", "byHalf"] = 'static'
+    lr_half_interval: int = 1000
+    lr_min: float = 1e-5
     seed: int = 42
     state: Any = None
 
