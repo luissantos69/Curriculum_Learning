@@ -9,7 +9,7 @@ import optax
 from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
 from .data import get_data
 from .config import Config
-from .train_step_unified import train_step, SPL_train_step
+from .trainStep import train_step, SPL_train_step
 
 logging.basicConfig(level=logging.INFO, 
                     format="%(asctime)s - %(levelname)s - %(message)s")

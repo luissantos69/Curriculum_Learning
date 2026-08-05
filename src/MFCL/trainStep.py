@@ -190,5 +190,7 @@ def update_expertise(iteration: int, config) -> float:
 def get_vstar(loss_vector, expertise: int, config) -> float:
     v_star = jnp.ones_like(loss_vector) - loss_vector / (expertise + 1e-8)
     n_samples = config.dataset.num_samples
+    if isinstance(n_samples, list):
+        n_samples = sum(n_samples)
     v_star = jnp.where(jnp.arange(n_samples) < expertise, v_star, 0.0)
     return v_star
