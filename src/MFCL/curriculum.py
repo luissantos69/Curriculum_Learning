@@ -107,7 +107,8 @@ class TrainingSchedule:
 
 
 class DifficultyMeasurer():
-    SCALER = 'min_max'
+    # TODO -> Ver isso deste scaler fixo!
+    # SCALER = 'outro'
     def __init__(self, config):
         self.config = config
         self.core_data = None
@@ -116,6 +117,7 @@ class DifficultyMeasurer():
         self.sorted_data = self.sort_data()
         self.noise_levels = self.config.dataset.noise_levels
         self.type = config.curriculum.dm_type
+        self.SCALER = self.config.training.scaler
 
 
     def get_data(self) -> dict:
@@ -152,19 +154,24 @@ class DifficultyMeasurer():
         return self.data
     
     def _norm_data(self, x):
-        if self.SCALER == 'min_max':
+        if self.SCALER == 'min_max_1_1':
             _min = self.stats['min']
             _max = self.stats['max']
             assert len(_min) == x.shape[1] and len(_max) == x.shape[1]
             return -1.0 + (2.0 * (x-_min)/(_max-_min))
+        elif self.SCALER == 'minmax_0_1':
+            _min = self.stats['min']
+            _max = self.stats['max']
+            assert len(_min) == x.shape[1] and len(_max) == x.shape[1]
+            return (x-_min)/(_max-_min)
         elif self.SCALER == 'standardize':
             _mean = self.stats['mean']
             _std = self.stats['std']
             assert len(_mean) == x.shape[1] and len(_std) == x.shape[1]
-            return x-_mean/_std
+            return x -_mean/_std
         else:
-            print('Data not normalized!!!')
-            raise x
+            # print('Data not normalized!!!')
+            return x
         
     def _get_stats(self, reference:int=0):
         controlLevel = self.config.dataset.noise_levels[reference]
