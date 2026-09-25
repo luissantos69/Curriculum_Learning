@@ -5,12 +5,10 @@ import pytest
 from flax.training.train_state import TrainState
 from MFCL.trainStep import (
     train_step,
-    SPL_train_step,
     loss_fn,
-    loss_fn_spl,
     get_loss_vector,
     update_expertise,
-    get_vstar,
+    SPL_train_step,
 )
 
 
@@ -93,31 +91,6 @@ def test_train_step_don_output(don_model):
 
 
 # ---------------------------------------------------------------------------
-# loss_fn_spl
-# ---------------------------------------------------------------------------
-def test_loss_fn_spl_weights_zero():
-    def identity_apply(params, x):
-        return x
-    params = {}
-    x = jnp.array([[1.0], [2.0]])
-    v_star = jnp.zeros((2,))
-    batch = ((x, None), x)
-    loss = loss_fn_spl(params, identity_apply, batch, v_star, is_don=False)
-    assert jnp.isclose(loss, 0.0, atol=1e-7)
-
-
-def test_loss_fn_spl_weights_one():
-    def identity_apply(params, x):
-        return x
-    params = {}
-    x = jnp.array([[1.0], [2.0]])
-    v_star = jnp.ones((2,))
-    batch = ((x, None), x)
-    loss = loss_fn_spl(params, identity_apply, batch, v_star, is_don=False)
-    assert jnp.isclose(loss, 0.0, atol=1e-7)
-
-
-# ---------------------------------------------------------------------------
 # get_loss_vector
 # ---------------------------------------------------------------------------
 def test_get_loss_vector_non_don():
@@ -156,23 +129,6 @@ def test_update_expertise_monotonic(spl_config):
     l10 = update_expertise(10, spl_config)
     assert l0 <= l5 <= l10
 
-
-# ---------------------------------------------------------------------------
-# get_vstar
-# ---------------------------------------------------------------------------
-def test_get_vstar_shape_and_values(spl_config):
-    loss_vector = jnp.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
-    expertise = 2
-    v_star = get_vstar(loss_vector, expertise, spl_config)
-    assert v_star.shape == loss_vector.shape
-    assert jnp.all(v_star >= 0.0)
-    assert jnp.all(v_star <= 1.0)
-    assert v_star[0] > 0.0
-    assert v_star[1] > 0.0
-    assert v_star[2] == 0.0
-    assert v_star[-1] == 0.0
-
-
 # ---------------------------------------------------------------------------
 # SPL_train_step
 # ---------------------------------------------------------------------------
@@ -182,25 +138,18 @@ def test_spl_train_step_outputs(spl_config, don_model):
     y = jnp.ones((4, 1))
     state = make_state(don_model, branch_x, trunk_x)
     batch = ((branch_x, trunk_x), y)
-    batch_idx = jnp.arange(4)
-    loss_memory = jnp.full((4,), jnp.inf)
 
     result = SPL_train_step(
         state=state,
         apply_fn=don_model.apply,
         batch=batch,
         iteration=0,
-        batch_idx=batch_idx,
-        loss_memory=loss_memory,
         config=spl_config,
     )
 
-    assert len(result) == 8
-    new_params, new_state, new_loss_memory, L_mod, n_selected, v_batch, out_idx, batch_out = result
+    assert len(result) == 5
+    new_params, new_state, new_loss_memory, v_batch, lambda_t = result
     assert new_state is not state
-    assert new_loss_memory.shape == loss_memory.shape
     assert not jnp.isinf(new_loss_memory).any()
-    assert L_mod.shape == ()
     assert v_batch.shape == (4,)
-    assert out_idx is batch_idx
-    assert batch_out[1] is batch[1]
+    assert lambda_t.shape == ()
