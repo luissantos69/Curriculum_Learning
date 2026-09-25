@@ -80,6 +80,8 @@ def get_data(name:str, noise_level:int, num_samples:int = 1000,
         return (jnp.array(x), 0.0), jnp.array(y)
     elif name == 'burgers':
         return get_data_burgers(noise_level, num_samples, test, Gt)
+    elif name == 'hydraulic_fracture':
+        return get_data_hydraulic_fracture(noise_level, num_samples, test, Gt=Gt)
     else:
         raise ValueError(f"Dataset {name} not recognized.")
 
@@ -423,5 +425,119 @@ def get_data_burgers(level:int,
         xt = x
         xb = load_inputs['u0'][ids_train, ::1024//workGrid]
         u  = s['u_vals'][ids_train, ::11, ::factor].reshape(num_samples, -1)
+
+    return (jnp.array(xb), jnp.array(xt)), jnp.array(u)
+
+
+def get_data_hydraulic_fracture(level:int, 
+                     num_samples:int = 200, 
+                     test:bool = False, 
+                     threshold:float = 10.0,
+                     Gt:int = 64):
+
+    """"
+    Function to load data for 1D space and time Burgers problem.
+
+    Ps) This function has a new dynamic, it takes the data related to
+    the level passed and does a manual downscaling for the working grid 
+    defined by Gt.
+    
+    Args:
+        level(int): level of difficulty to be loaded.
+        num_samples(int): Number of samples to be loaded.
+        test(bool): Whether to load test data or training data.
+        Gt(int): Grid of trabalho (working grid).
+
+    Returns:
+        ((s, x), u): A tuple containing input data (s, x) and
+        output data u(x).
+    """
+    from jax import random  
+
+    # v_level = {1: 16, 2: 32}
+    # level_grid = v_level.get(level, level)
+    # assert Gt <= level_grid, \
+    #     f"Gt must be <= to the level. Got Gt={Gt} > level={v_level.get(level, level)}."
+    # workGrid = Gt
+    assert threshold < 100, "Threshold must be positive."
+    pwd_folder = str(PWD) + r'\hydraulic_fracture'
+
+    if type(num_samples) is not list:
+        num_samples = 2 * [num_samples]
+
+    if level == 2 or level == 16:
+        k_path      = r'PERM_150.npy' 
+        f_path      = r'FLOW_150.npy' 
+        coords_path = r'coords_HF.npy'
+        out_path    = r'PFOPEN_HF_150.npy'
+        nSamples    = 150 
+        assert num_samples[1] <= nSamples, \
+            f"num_samples[0] must be <= to the number of samples in the dataset. Got num_samples[0]={num_samples[0]} > nSamples={nSamples}."
+        samples2remove = [0,]
+
+        k_data = np.load(os.path.join(pwd_folder, k_path))
+        k_data = np.delete(k_data, samples2remove, axis=0)
+        f_data = np.load(os.path.join(pwd_folder, f_path))
+        f_data = np.delete(f_data, samples2remove, axis=0)
+        coords_data = np.load(os.path.join(pwd_folder, coords_path))
+        out_data = np.load(os.path.join(pwd_folder, out_path))
+        out_data = np.delete(out_data, samples2remove, axis=0)
+        num_samples = num_samples[1]
+
+        
+    elif level == 1 or level == 32:
+        k_path      = r'PERM_296.npy' 
+        f_path      = r'FLOW_296.npy' 
+        coords_path = r'coords_HF.npy'
+        out_path    = r'PFOPEN_LF_296.npy'
+        out_path    = r'PFOPEN_LF_296_interp_HF.npy'
+        nSamples    = 296 
+        assert num_samples[0] <= nSamples, \
+            f"num_samples[0] must be <= to the number of samples in the dataset. Got num_samples[0]={num_samples[0]} > nSamples={nSamples}."
+        samples2remove = [0, 51, 101, 150]
+        k_data = np.load(os.path.join(pwd_folder, k_path))
+        k_data = np.delete(k_data, samples2remove, axis=0)
+        f_data = np.load(os.path.join(pwd_folder, f_path))
+        f_data = np.delete(f_data, samples2remove, axis=0)
+        coords_data = np.load(os.path.join(pwd_folder, coords_path))
+        out_data = np.load(os.path.join(pwd_folder, out_path))
+        out_data = np.delete(out_data, samples2remove, axis=0)
+        num_samples = num_samples[0]
+
+
+    else:
+        raise ValueError(f"The level {level} does not exist.")
+
+    # Apply threshold to the output data
+    if threshold != None: 
+        select_index = np.where(coords_data[:, 0] <= threshold)[0]
+        coords_data = coords_data[select_index]
+        out_data = out_data[:, select_index]
+
+    # Ajuste para usar só o last step: 
+    out_data = out_data[..., -1]
+    
+    key = random.PRNGKey(42)
+    ids_train = random.choice(key, 
+                              a = np.arange(nSamples,), 
+                              shape = (num_samples, 1))
+    
+    if test:
+        xt = coords_data
+        xt[:, 0] = xt[:, 0] / threshold  # Normalize the first column
+        xt[:, 1] = (xt[:, 1] - xt[:, 1].min()) / (xt[:, 1].max() - xt[:, 1].min())        # Normalize the second column
+        xb1 = k_data[~ids_train].squeeze(axis=1)
+        xb2 = f_data[~ids_train].squeeze(axis=1)
+        xb  = np.concatenate([xb1, xb2], axis=-1)
+        u  = out_data[~ids_train].reshape(num_samples, -1)
+    else:
+        xt = coords_data
+        xt[:, 0] = xt[:, 0] / threshold  # Normalize the first column
+        xt[:, 1] = (xt[:, 1] - xt[:, 1].min()) / (xt[:, 1].max() - xt[:, 1].min())        # Normalize the second column
+        xb1 = k_data[ids_train].squeeze(axis=1)
+        xb2 = f_data[ids_train].squeeze(axis=1)
+        xb  = np.concatenate([xb1, xb2], axis=-1)
+        u  = out_data[ids_train].reshape(num_samples, -1)
+
 
     return (jnp.array(xb), jnp.array(xt)), jnp.array(u)
