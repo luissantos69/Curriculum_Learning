@@ -1,3 +1,4 @@
+from numpy.ma import is_mask
 import yaml
 from pydantic import BaseModel
 from typing import Literal, Any
@@ -5,12 +6,14 @@ from typing import Literal, Any
 
 class CurriculumParams(BaseModel):
     curriculum_schedule: int = 1000
+    # TODO -> To make that L_0 and T_G be a single parameter (eliminate the corresponding pair) independent of predCL or SPL; 
     t_end: int = 800
     initial_rate: float = 0.25
     expertise_0: float = 10.0
     final_percent: float = 0.8
     moving_average: float = 0.9
     root_p: float = 2.0
+    pacing: Literal["discrete", "continuous"] = "discrete"
 
 
 class CurriculumConfig(BaseModel):
@@ -18,6 +21,7 @@ class CurriculumConfig(BaseModel):
     ts_type: Literal["predefined", "SPL"] = "predefined"
     curriculum_rule: Literal["linear", "discrete", "exponential"] = "linear"
     is_don: bool = True
+    is_mionet: bool = False
     params: CurriculumParams = CurriculumParams()
 
 
@@ -30,6 +34,7 @@ class TrainingConfig(BaseModel):
     lr_min: float = 1e-5
     seed: int = 42
     state: Any = None
+    scaler: Literal["minmax_0_1", "standard", "none", "minmax_1_1"] = 'minmax_0_1'
 
 
 class DatasetConfig(BaseModel):
@@ -74,4 +79,3 @@ def get_config(configPath: str, configDict: dict = None) -> Config:
             with open(configPath, 'r') as f:
                 raw = yaml.safe_load(f)
             return Config(**raw)
-    
