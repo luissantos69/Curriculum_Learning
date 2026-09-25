@@ -23,18 +23,49 @@ First official release of **MFCL — Multifidelity Curriculum Learning**.
 - Unit test suite covering the core pipeline modules.
 - Example notebooks for the validated problems.
 
+[1.0.0]: https://github.com/luissantos69/Curriculum_Learning/releases/tag/v1.0.0
+
+## [1.1.0] - 2026-09-25
+
+Multi-input operator network (MIONET), hydraulic-fracture dataset and a
+refactored full-batch SPL training flow with configurable pacing.
+
+### Added
+
+- New `MIONET` architecture (Flax Linen): multiple branch networks whose
+  outputs are fused by element-wise product and combined with a trunk
+  network (`src/MFCL/model.py`).
+- New `hydraulic_fracture` dataset loader (`get_data_hydraulic_fracture`),
+  registered in `get_data`: two fidelity levels (296/150 samples), removal
+  of known bad samples, optional spatial thresholding, coordinate
+  normalization and train/test split.
+- `curriculum.is_mionet` flag and a dedicated MIONet state initializer.
+- Configurable data normalization via `training.scaler`
+  (`minmax_0_1`, `minmax_1_1`, `standard`, `none`).
+- Configurable SPL pacing scheme via `curriculum.params.pacing`
+  (`hard` or `soft-linear`).
+- JIT-compiled test evaluation inside the training loop.
+
 ### Changed
 
-- Refactored the training step into a unified implementation
-  (`train_step_unified.py`).
-- Replaced hard-coded absolute paths with dynamic `pathlib`-based paths.
-- Standardized type hints and docstrings to English across the package.
+- SPL now trains on the **full batch** with data pre-normalized once,
+  outside the training loop, instead of mini-batches with per-sample loss
+  memory.
+- `SPL_train_step` returns 5 values `(params, state, loss, v_star, lambda_t)`
+  (previously 8); `batch_idx` and `loss_memory` arguments removed.
+- Training now returns the **best-validation state** instead of the final
+  state; `v_memory` and `loss_memory` removed from the metrics dictionary.
+- Dynamic learning-rate decay now uses `optax.adamaxw` instead of
+  `optax.adamw`.
+- `DifficultyMeasurer` reads the scaler from configuration instead of a
+  fixed class attribute; unknown scalers return raw data instead of raising.
+- SPL logging now reports lambda, losses and the selected-sample ratio.
+- Unit tests updated for the new SPL signature.
 
-### Fixed
+### Removed
 
-- Baby-step input format for curriculum sampling.
-- Exponential scheduler bounded to the range `[0, n_levels]`.
-- Removed stale `run.py` imports pointing to deleted modules.
-- `.gitignore` entries to support editable installs (`pip install -e .`).
+- `loss_fn_spl` and `get_vstar` from `MFCL.trainStep`, superseded by the
+  full-batch SPL step.
 
-[1.0.0]: https://github.com/luissantos69/Curriculum_Learning/releases/tag/v1.0.0
+[1.1.0]: https://github.com/luissantos69/Curriculum_Learning/compare/v1.0.0...v1.1.0
+

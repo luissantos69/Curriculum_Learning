@@ -4,7 +4,7 @@ A plug-and-play framework for training neural operators and ML models using mult
 
 **Author:** [Luis Felipe dos Santos Ribeiro](mailto:luissantos@tecgraf.puc-rio.br)
 
-**Version:** 1.0.0 · **License:** [MIT](LICENSE) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+**Version:** 1.1.0 · **License:** [MIT](LICENSE) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
