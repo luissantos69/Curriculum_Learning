@@ -13,7 +13,7 @@ class CurriculumParams(BaseModel):
     final_percent: float = 0.8
     moving_average: float = 0.9
     root_p: float = 2.0
-    pacing: Literal["discrete", "continuous"] = "discrete"
+    pacing: Literal["hard", "soft-linear"] = "hard"
 
 
 class CurriculumConfig(BaseModel):
