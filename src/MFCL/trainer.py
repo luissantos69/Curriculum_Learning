@@ -21,7 +21,8 @@ SHAPES = {
     "darcy":            {"branch": (1, 512), "trunk": (1, 1)},
     "heat":             {"branch": (1, 1),   "trunk": (1, 3)},
     "burgers":          {"branch": (1, 64),  "trunk": (1, 2)},
-    "synthetic_regression": {"layers": (1, 1)}
+    "synthetic_regression": {"layers": (1, 1)},
+    "hydraulic_fracture": {"branch_1": (1, 10), "branch_2": (1, 1), "trunk": (1, 2)}
 }
 
 
@@ -35,6 +36,8 @@ class StateInitializer:
     def create(self) -> TrainState:
         if self.config.curriculum.is_don is False:
             return self._init_mlp()
+        if self.config.curriculum.is_mionet:
+            return self._init_mionet()
         return self._init_deeponet()
 
     def _init_mlp(self):
@@ -55,6 +58,21 @@ class StateInitializer:
         init_rng, _ = jax.random.split(self.trainKey)
         variables = self.model.init({"params": init_rng}, 
                                     branch_dummy, trunk_dummy)
+        params = variables.pop("params")
+        state = TrainState.create(apply_fn=self.model.apply,
+                                  params=params,
+                                  tx=self.optimizer)
+        return state
+
+    def _init_mionet(self):
+        shape = SHAPES[self.config.dataset.type]
+        branch_dummy2 = jnp.ones(shape["branch_2"])
+        branch_dummy1 = jnp.ones(shape["branch_1"])
+        branch_dummies = jnp.concatenate([branch_dummy1, branch_dummy2], axis=-1)
+        trunk_dummy = jnp.ones(shape["trunk"])
+        init_rng, _ = jax.random.split(self.trainKey)
+        variables = self.model.init({"params": init_rng}, 
+                                    branch_dummies, trunk_dummy)
         params = variables.pop("params")
         state = TrainState.create(apply_fn=self.model.apply,
                                   params=params,
@@ -115,15 +133,12 @@ class MetricsLogger:
     def should_log(self, epoch):
         return epoch % self.log_interval == 0
 
-    def log_spl(self, epoch, lambda_t, loss, test_loss, loss_memory, v_memory, idx, v_batch):
-        v_memory = v_memory.at[idx].set(v_batch)
-        loss_clean = loss_memory[~jnp.isinf(loss_memory)]
-        avg_loss = jnp.mean(loss_clean ** 2)
-        self._print_spl(epoch, lambda_t, avg_loss, test_loss)
-        self.train_losses.append(loss_memory)
+    def log_spl(self, epoch, lambda_t, loss, test_loss, v_star):
+        avg_selected = jnp.mean(v_star) if v_star.shape[0] > 0 else 0.0
+        self._print_spl(epoch, lambda_t, loss, test_loss, avg_selected)
+        self.train_losses.append(loss)
         self.test_losses.append(test_loss)
-        return v_memory
-
+            
     def log_predefined(self, epoch, expertise, loss, test_loss):
         self._print(epoch, expertise, loss, test_loss)
         self.train_losses.append(loss)
@@ -132,8 +147,9 @@ class MetricsLogger:
     def _print(self, epoch, level, loss, test_loss):
         logger.info("Iteration: %d, Expertise: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
 
-    def _print_spl(self, epoch, level, loss, test_loss):
-        logger.info("Iteration: %d, Aging: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
+    def _print_spl(self, epoch, level, loss, test_loss, avg_selected):
+        logger.info("Iteration: %d, Lambda: %.4f, Train: %.2e, Test: %.2e, Selected: %.1f%%", 
+                    epoch, level, loss, test_loss, avg_selected * 100)
 
 
 def _build_curriculum(config: Config) -> Curriculum:
@@ -242,17 +258,18 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
     (x_Branch_test, xTrunk_test), y_test = _load_test_data(config)
     x_Branch_test = curriculum.DM._norm_data(x_Branch_test)
     x_test = (x_Branch_test, xTrunk_test)
+    eval_fn = partial(_eval_test, config=config, model_fn=model_fn, x_test=x_test, y_test=y_test)
+    eval_fn = jax.jit(eval_fn, static_argnames=("model_fn", "config", "x_test", "y_test"))
 
+    # Pre-normalize SPL data once (outside training loop)
     if is_spl:
-        spl_train_data = _build_batch(config, curriculum, epoch=0)
-        N = config.dataset.num_samples
-        if isinstance(N, list):
-            N = sum(N)
-        loss_memory = jnp.full((N,), jnp.inf)
-        v_memory = jnp.zeros((N,))
+        spl_X, spl_y = _build_batch(config, curriculum, epoch=0)
+        spl_x_branch, spl_x_trunk = spl_X
+        spl_x_branch = curriculum.DM._norm_data(spl_x_branch)
+        spl_train_data = ((spl_x_branch, spl_x_trunk), spl_y)
 
     metrics_logger = MetricsLogger(config)
-    v_mem_log, loss_mem_log = [], []
+    best_val_loss = jnp.inf
 
     for epoch in range(config.training.num_epochs):
         curriculum.update_rule(epoch)
@@ -263,61 +280,54 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
                 new_lr = config.training.learning_rate * (0.5)
                 new_lr = max(new_lr, config.training.lr_min) 
                 state = state.replace(
-                    tx=optax.adamw(learning_rate=new_lr)
+                    tx=optax.adamaxw(learning_rate=new_lr)
                 )
-        
+            
                 config.training.learning_rate = new_lr
-                logger.debug("Learning rate updated @ epoch %d to: %.3e", epoch, new_lr)            
-
-        if is_spl:
-            X, y = spl_train_data
-        else:       
-            X, y = _build_batch(config, curriculum, epoch)
-
-        x_branch, x_trunk = X
-
-        # norm data
-        x_branch = curriculum.DM._norm_data(x_branch)
-        key_train = jax.random.PRNGKey(config.training.seed + epoch)
-
-        idx = BatchSampler(config).sample(key_train, x_branch, curriculum)
-        batch = ((x_branch[idx], x_trunk), y[idx])
+                logger.debug("Learning rate updated @ epoch %d to: %.3e", 
+                             epoch, new_lr)            
 
         tic = time()
         if is_spl:
-            _, state, loss_memory, loss, lambda_t, v_batch, _, _ = train_steper(
+            # Full-batch SPL: use pre-normalized data
+            _, state, loss, v_star, lambda_t = train_steper(
                 state=state,
-                apply_fn=model_fn,
-                batch=batch,
+                apply_fn=model_fn,                                                                                                  
+                batch=spl_train_data,
                 iteration=epoch,
-                batch_idx=idx,
-                loss_memory=loss_memory,
             )
             tac = time() - tic
             if metrics_logger.should_log(epoch):
-                _evaluation = _eval_test(model_fn, state, x_test, y_test, config)
-                v_memory = metrics_logger.log_spl(
-                    epoch, lambda_t, loss, _evaluation,
-                    loss_memory, v_memory, idx, v_batch,
+                val_loss = eval_fn(state=state)
+                metrics_logger.log_spl(
+                    epoch, lambda_t, loss, val_loss, v_star,
                 )
-                v_mem_log.append(v_memory)
-                loss_mem_log.append(loss_memory)
                 logger.debug("Time per iteration: %.3e seconds", tac)
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    best_state = state
         else:
+            X, y = _build_batch(config, curriculum, epoch)
+            x_branch, x_trunk = X
+            x_branch = curriculum.DM._norm_data(x_branch)
+            key_train = jax.random.PRNGKey(config.training.seed + epoch)
+            idx = BatchSampler(config).sample(key_train, x_branch, curriculum)
+            batch = ((x_branch[idx], x_trunk), y[idx])
             _, state, loss = train_steper(state, model_fn, batch)
             tac = time() - tic
             if metrics_logger.should_log(epoch):
+                val_loss = eval_fn(state=state)
                 metrics_logger.log_predefined(
-                    epoch, curriculum.TS.expertize, loss,
-                    _eval_test(model_fn, state, x_test, y_test, config),
+                    epoch, curriculum.TS.expertize, loss, val_loss,
                 )
                 logger.debug("Time per iteration: %.3e seconds", tac)
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    best_state = state
 
-    return state, {
+    return best_state, {
         "train": metrics_logger.train_losses,
         "test": metrics_logger.test_losses,
-        "v_memory": v_mem_log,
-        "loss_memory": loss_mem_log,
         "config": config,
         "curriculum": curriculum
     }
