@@ -40,7 +40,8 @@ class TrainingConfig(BaseModel):
 class DatasetConfig(BaseModel):
     type: str = "simple_ode"
     noise_levels: list[float | int] = [1, 2, 3, 4]
-    num_samples: list[int] = [100, 50, 25, 10]
+    num_samples: int | list[int] = [100, 50, 25, 10]
+    options: dict[str, Any] = {}
 
 
 class ModelConfig(BaseModel):
