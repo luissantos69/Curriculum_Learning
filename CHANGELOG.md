@@ -69,3 +69,33 @@ refactored full-batch SPL training flow with configurable pacing.
 
 [1.1.0]: https://github.com/luissantos69/Curriculum_Learning/compare/v1.0.0...v1.1.0
 
+
+## [1.2.0] - 2026-09-26
+
+This new version add a major refactor of the data layer in MFCL, establishing a new, extensible dataset API. The new API centers around an abstract Dataset base class and a registry/factory system, which **simplifies dataset management and enables easier extension** and migration from legacy code. Built-in datasets are now implemented as classes and registered automatically. The curriculum and configuration code are updated to use this new API, improving clarity and maintainabilit
+
+### Added
+
+- **New Data Layer API:**
+
+  - Introduced the Dataset abstract base class (src/MFCL/data/base.py) as the foundation for all datasets, handling level management, caching, contract validation, and providing a consistent interface for data loading.
+  - Added a registry and factory system for datasets, including decorators and helper functions for registration, creation, and discovery. The new API is documented and exposed in src/MFCL/data/__init__.py.
+
+- **Built-in Dataset Refactor:**
+
+  - Rewrote all built-in datasets (burgers, darcy, hydraulic_fracture, etc.) as subclasses of Dataset, each implementing get_data_problem. These are registered via the new API and imported through src/MFCL/data/datasets/__init__.py.
+
+- **SPL example:**
+
+  - New jupyter file with SPL use case for the simpleODE benchmark. 'examples\simple_ode_spl.ipynb'
+
+### Changed
+
+- **Configuration and Curriculum Integration:**
+
+  - Updated the dataset configuration (TrainingConfig/DatasetConfig) to support both integer and per-level lists for num_samples, and added a generic options dictionary for dataset-specific parameters.
+  - Refactored the curriculum data loading logic to instantiate datasets through the new factory and retrieve all levels using the new methods, simplifying and unifying data access.
+
+These changes modernize and modularize the data handling in MFCL, making it easier to add new datasets, customize options, and maintain the codebase.
+
+[1.2.0]: https://github.com/luissantos69/Curriculum_Learning/compare/v1.1.0...v1.2.0

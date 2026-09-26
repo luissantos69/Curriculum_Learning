@@ -4,7 +4,7 @@ A plug-and-play framework for training neural operators and ML models using mult
 
 **Author:** [Luis Felipe dos Santos Ribeiro](mailto:luissantos@tecgraf.puc-rio.br)
 
-**Version:** 1.1.0 · **License:** [MIT](LICENSE) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+**Version:** 1.2.0 · **License:** [MIT](LICENSE) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -20,7 +20,7 @@ Curriculum learning (CL) is a training strategy that presents data in a meaningf
 | **Baby Step** | Predefined CL | Done |
 | **Self-Paced Learning (SPL)** | Automatic CL | MVP done |
 
-## Validated Problems
+## Example Problems
 
 | Problem | Domain | Model Type |
 |---|---|---|
@@ -29,45 +29,56 @@ Curriculum learning (CL) is a training strategy that presents data in a meaningf
 | Darcy Flow | 2D | DeepONet |
 | Heat Equation | 2D + time | DeepONet |
 | Burgers' Equation | 1D + time | DeepONet |
+| Simple ODE using SPL | 1D | DeepONet |
 
 ## Project Structure
 
 ```
 Curriculum_Learning/
 ├── src/
-│   └── MFCL/                      # Core package
-│       ├── __init__.py             # Public API exports
-│       ├── config.py               # Pydantic config models
-│       ├── curriculum.py           # Curriculum orchestration & schedulers
-│       ├── data.py                 # Data loading (synthetic regression, ODE, Darcy, Heat, Burgers)
-│       ├── model.py                # MLP and DeepONet architectures
-│       ├── trainer.py              # Training loop with curriculum learning
-│       ├── trainStep.py            # Gradient steps (predefined + SPL)
-│       └── utils.py                # Plotting and data utilities
-├── tests/                          # Unit tests
+│   └── MFCL/                        # Core package
+│       ├── __init__.py               # Public API exports
+│       ├── config.py                 # Pydantic config models
+│       ├── curriculum.py             # Curriculum orchestration, schedulers and
+│       │                             # DifficultyMeasurer
+│       ├── data/                     # Data layer: new API + legacy facades
+│       │   ├── __init__.py           # Package exports; registers the datasets
+│       │   ├── base.py               # Dataset ABC, DataError, train/test split,
+│       │   │                         # DATA_ROOT
+│       │   ├── registry.py           # register_dataset / create_dataset /
+│       │   │                         # available_datasets
+│       │   ├── legacy.py             # Backward-compatible facades (get_data,
+│       │   │                         # generate_data, get_data_Heat, ...)
+│       │   └── datasets/             # Built-in datasets (registered on import)
+│       │       ├── __init__.py
+│       │       ├── synthetic.py      # synthetic_regression
+│       │       ├── ode.py            # simple_ode, simple_ode_spl
+│       │       ├── darcy.py          # darcy
+│       │       ├── heat.py           # heat
+│       │       ├── burgers.py        # burgers
+│       │       └── fracture.py       # hydraulic_fracture
+│       ├── model.py                  # MLP, DeepONet_MLP and MIONET architectures
+│       ├── trainer.py                # Training loop with curriculum learning
+│       ├── trainStep.py              # Gradient steps (predefined + SPL)
+│       └── utils.py                  # Plotting and data utilities
+├── tests/                            # Unit tests
+│   ├── conftest.py
 │   ├── test_config.py
 │   ├── test_curriculum.py
-│   ├── test_data.py
+│   ├── test_data.py                  # Legacy facade API
+│   ├── test_dataset_base.py          # Dataset ABC and registry contract
+│   ├── test_datasets.py              # Built-in dataset classes
 │   ├── test_imports.py
 │   ├── test_models.py
-│   ├── test_train.py
+│   ├── test_train.py                 # End-to-end training (OS, Baby Step, SPL)
 │   └── test_train_step.py
-├── examples/                       # Jupyter notebooks per validated problem
-├── experiments/                    # Experiment scripts and YAML configs (Private!)
-│   ├── _experiment_1.py
-│   ├── base_config.yaml
-│   ├── base_config_2.yaml
-│   ├── base_config_3.yaml
-│   └── base_config_SPL.yaml
-├── data/                           # (Private - soma data is provided upon author requesting!)
-│   ├── gen/                        # Generated data scripts
-│   ├── processed/                  # Preprocessed datasets (ODE, Darcy, Heat, Burgers)
-│   └── raw/                        # Raw input data
-├── pyproject.toml                  # Package metadata and dependencies
+├── examples/                         # Jupyter notebooks per validated problem
+├── .gitignore/                       # Git ignore file
+├── pyproject.toml                    # Package metadata and dependencies
 ├── requirements.txt
 ├── README.md
-├── CHANGELOG.md                    # Release history
-└── TODO.md
+├── LICENSE
+└── CHANGELOG.md                      # Release history
 ```
 
 ## Changelog
