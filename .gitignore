@@ -36,3 +36,4 @@ site
 !examples/simple_ode.ipynb
 !examples/burgers.ipynb
 !examples/simpleMLP.ipynb
+!examples/simple_ode_spl.ipynb
