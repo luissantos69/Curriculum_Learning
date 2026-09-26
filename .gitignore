@@ -22,7 +22,7 @@ htmlcov/
 # Ignore all log files and virtual environment directories:
 ._venv_cl
 .vscode
-data
+/data
 results
 logs
 experiments 
