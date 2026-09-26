@@ -1,4 +1,4 @@
-from .data import get_data as load_data
+from .data import create_dataset
 import numpy as np
 
 
@@ -122,36 +122,35 @@ class DifficultyMeasurer():
 
     def get_data(self) -> dict:
         """
-        This is a method for loading data based on the config file. 
-        The heat problem requires core data to be loaded first, 
-        which will ensure a fast data loading process.
-
-        Ps. This method is read just for DeepONet experiments.
+        Load every difficulty level once, through the registered dataset
+        class.
 
         Returns:
-            dict: A dictionary containing data for each noise level.           
+            dict: ``{level: {'x':…, 'xt':…, 'y':…}}`` — the shape consumed
+            by ``get_difficulty_OS``/``get_difficulty_BS`` and by the
+            scaler statistics.
         """
-        self.data = {}
-        for noise in self.config.dataset.noise_levels:
-            if self.config.dataset.type == 'heat':
-                from .utils import core_data_heat
-                if self.core_data is None:
-                    self.core_data = core_data_heat()
-                data_ = load_data(
-                    name=self.config.dataset.type, 
-                    noise_level=noise, 
-                    num_samples=self.config.dataset.num_samples, 
-                    core_data=self.core_data
-                )
-            else:
-                data_ = load_data(
-                    name=self.config.dataset.type, 
-                    noise_level=noise, 
-                    num_samples=self.config.dataset.num_samples, 
-            )
-            (x, xt), y = data_
-            self.data[noise] = {'x':x, 'xt':xt, 'y':y}
+        self.dataset = self._build_dataset()
+        self.data = self.dataset.get_all_levels()
         return self.data
+
+    def _build_dataset(self):
+        """Instantiate the configured dataset, loading heat's core data once."""
+        dataset_cfg = self.config.dataset
+        options = dict(dataset_cfg.options or {})
+        if dataset_cfg.type == 'heat':
+            from .utils import core_data_heat
+            if self.core_data is None:
+                self.core_data = core_data_heat()
+            options.setdefault('core_data', self.core_data)
+        return create_dataset({
+            'dataset': {
+                'type': dataset_cfg.type,
+                'noise_levels': dataset_cfg.noise_levels,
+                'num_samples': dataset_cfg.num_samples,
+                'options': options,
+            }
+        })
     
     def _norm_data(self, x):
         if self.SCALER == 'min_max_1_1':

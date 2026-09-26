@@ -22,7 +22,7 @@ htmlcov/
 # Ignore all log files and virtual environment directories:
 ._venv_cl
 .vscode
-data
+/data
 results
 logs
 experiments 
@@ -36,3 +36,4 @@ site
 !examples/simple_ode.ipynb
 !examples/burgers.ipynb
 !examples/simpleMLP.ipynb
+!examples/simple_ode_spl.ipynb
