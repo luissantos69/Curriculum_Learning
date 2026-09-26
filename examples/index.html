@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A plug-and-play framework for training neural operators using multifidelity curriculum learning strategies">
+        <meta name="description" content="A plug-and-play framework for training neural operators and neural networks using multifidelity curriculum learning strategies">
       
       
       
@@ -972,7 +972,7 @@
   
   
     <li class="md-nav__item">
-      <a href="darcy/" class="md-nav__link">
+      <a href="darcy.md" class="md-nav__link">
         
   
   
@@ -1000,7 +1000,7 @@
   
   
     <li class="md-nav__item">
-      <a href="heat/" class="md-nav__link">
+      <a href="heat.md" class="md-nav__link">
         
   
   
@@ -1056,7 +1056,7 @@
   
   
     <li class="md-nav__item">
-      <a href="hydraulic_fracture/" class="md-nav__link">
+      <a href="hydraulic_fracture.md" class="md-nav__link">
         
   
   
@@ -1181,27 +1181,6 @@
 <td>✅ <code>data/processed/mf_data_ode_new/</code></td>
 </tr>
 <tr>
-<td><a href="simple_ode_spl/">Simple ODE SPL</a></td>
-<td>1D</td>
-<td>DeepONet</td>
-<td><code>examples/simple_ode_spl.ipynb</code></td>
-<td>✅ <code>data/processed/mf_data_ode_new/</code></td>
-</tr>
-<tr>
-<td><a href="darcy/">Darcy Flow</a></td>
-<td>2D</td>
-<td>DeepONet</td>
-<td><code>examples/darcy.ipynb</code> (local)</td>
-<td>✅ <code>data/processed/mf_data_darcy/</code></td>
-</tr>
-<tr>
-<td><a href="heat/">Heat Equation</a></td>
-<td>2D + time</td>
-<td>DeepONet</td>
-<td><code>examples/heat.ipynb</code> (local)</td>
-<td>✅ <code>data/processed/mf_data_heat/</code></td>
-</tr>
-<tr>
 <td><a href="burgers/">Burgers' Equation</a></td>
 <td>1D + time</td>
 <td>DeepONet</td>
@@ -1209,11 +1188,11 @@
 <td>✅ <code>data/processed/mf_data_burgers/</code></td>
 </tr>
 <tr>
-<td><a href="hydraulic_fracture/">Hydraulic Fracture</a></td>
-<td>1D + time (2 inputs)</td>
-<td>MIONet</td>
-<td>—</td>
-<td>✅ <code>data/processed/mf_data_hf/</code></td>
+<td><a href="simple_ode_spl/">Simple ODE SPL</a></td>
+<td>1D</td>
+<td>DeepONet</td>
+<td><code>examples/simple_ode_spl.ipynb</code></td>
+<td>✅ <code>data/processed/mf_data_ode_new/</code></td>
 </tr>
 </tbody>
 </table>
@@ -1224,10 +1203,8 @@
 <p>External datasets are not in the repo. Expected layout:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>data/processed/
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── mf_data_ode_new/       # simple_ode, simple_ode_spl
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── mf_data_darcy/         # darcy
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── mf_data_heat/          # heat
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── mf_data_burgers/       # burgers
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>└── mf_data_hf/            # hydraulic_fracture
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── mf_data_burgers/       # burgers
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>└── mf_data_hf/            # hydraulic_fracture
 </span></code></pre></div>
 <p>See <a href="../api/data/">Data Layer</a> for dataset details and generators in <code>data/gen/</code>.</p>
 
