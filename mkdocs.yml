@@ -1,0 +1,84 @@
+site_name: MFCL — Multifidelity Curriculum Learning
+site_description: A plug-and-play framework for training neural operators and neural networks using multifidelity curriculum learning strategies
+site_url: https://luissantos69.github.io/Curriculum_Learning/
+repo_url: https://github.com/luissantos69/Curriculum_Learning
+repo_name: luissantos69/Curriculum_Learning
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  font:
+    text: Roboto
+    code: Roboto Mono
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.tabs
+    - content.code.copy
+    - content.code.annotate
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            docstring_style: google
+            filters: ["!^_"]
+            heading_level: 2
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started/index.md
+  - Configuration: configuration/index.md
+  - API Reference:
+      - Overview: api/index.md
+      - config: api/config.md
+      - data: api/data.md
+      - model: api/model.md
+      - curriculum: api/curriculum.md
+      - trainer: api/trainer.md
+      - train_step: api/train_step.md
+      - utils: api/utils.md
+  - Examples:
+      - Overview: examples/index.md
+      - Synthetic Regression (MLP): examples/synthetic_regression.md
+      - Simple ODE (DeepONet): examples/simple_ode.md
+      - Burgers' Equation (DeepONet): examples/burgers.md
+      - Simple ODE SPL (DeepONet): examples/simple_ode_spl.md
