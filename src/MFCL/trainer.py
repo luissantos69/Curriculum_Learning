@@ -7,7 +7,7 @@ import jax.numpy as jnp
 from flax.training.train_state import TrainState
 import optax
 from .curriculum import Curriculum, TrainingSchedule, DifficultyMeasurer
-from .data import get_data
+from .data import create_dataset
 from .config import Config
 from .trainStep import train_step, SPL_train_step
 
@@ -83,6 +83,10 @@ class StateInitializer:
 class BatchSampler:
     def __init__(self, config: Config):
         self.config = config
+        # Single source of truth for the per-level sample counts: the same
+        # alignment (`int` broadcast, sequence length check) done by
+        # `DifficultyMeasurer` when it loads the concatenated levels.
+        self.num_samples = create_dataset(config).num_samples
 
     def sample(self, key, x_branch, curriculum):
         if self.config.curriculum.dm_type == "baby_step":
@@ -97,15 +101,8 @@ class BatchSampler:
     def _baby_step(self, key, x_branch, curriculum):
         expertise = int(jnp.ceil(curriculum.TS.expertize))
         batchSize = min(self.config.training.batch_size, x_branch.shape[0])
-        noise_levels = self.config.dataset.noise_levels
-        numberOfLevels = len(noise_levels)
-        num_samples = self.config.dataset.num_samples
-        a = noise_levels
-        b = self.config.dataset.num_samples
-        num_samples = [b[i-1] for i in a]      
-
-        if isinstance(num_samples, int):
-            num_samples = numberOfLevels * [num_samples]
+        num_samples = self.num_samples
+        numberOfLevels = len(num_samples)
         totalSamplesCounts = [sum(num_samples[:i+1]) for i in range(numberOfLevels)]
         
         for e in range(0, expertise+1):
@@ -129,6 +126,8 @@ class MetricsLogger:
         self.log_interval = config.log.log_interval
         self.train_losses = []
         self.test_losses = []
+        self.weights = []
+        self.expertise = []
 
     def should_log(self, epoch):
         return epoch % self.log_interval == 0
@@ -138,11 +137,14 @@ class MetricsLogger:
         self._print_spl(epoch, lambda_t, loss, test_loss, avg_selected)
         self.train_losses.append(loss)
         self.test_losses.append(test_loss)
-            
+        self.weights.append(v_star)
+        self.expertise.append(lambda_t)
+
     def log_predefined(self, epoch, expertise, loss, test_loss):
         self._print(epoch, expertise, loss, test_loss)
         self.train_losses.append(loss)
         self.test_losses.append(test_loss)
+        self.expertise.append(expertise)
 
     def _print(self, epoch, level, loss, test_loss):
         logger.info("Iteration: %d, Expertise: %.1f, Train: %.2e, Test: %.2e", epoch, level, loss, test_loss)
@@ -173,7 +175,7 @@ def _build_batch(config:Config,
         tuple: A tuple containing the input data and labels for the batch.
     """
     if config.curriculum.ts_type == "SPL":        
-        return _concat_data(config)
+        return _concat_data(curriculum)
 
     train_data = curriculum.get_data_for_expertize()
     X = (train_data["x"], train_data.get("xt", None))
@@ -181,23 +183,27 @@ def _build_batch(config:Config,
     return X, y
 
 
-def _concat_data(config: Config):
-    # stack data:
-    nLevels = len(config.dataset.noise_levels)
-    numSamples = config.dataset.num_samples
-    if isinstance(config.dataset.num_samples, int):
-        numSamples = nLevels * [numSamples]
-    for level in range(nLevels):
-        train_data = get_data(
-            name=config.dataset.type,
-            noise_level=config.dataset.noise_levels[level],
-            num_samples=numSamples[level],
-            test=False
-        )
-        (x_branch, x_trunk), y = train_data
-        if level == 0:
-            X_branch = x_branch
-            Y = y
+def _concat_data(curriculum: Curriculum):
+    """
+    Stack every difficulty level into a single SPL batch.
+
+    Reuses the levels the ``DifficultyMeasurer`` already loaded instead of
+    requesting a second copy of the same arrays.  The query grid comes from
+    the last level, as in the legacy implementation (all levels of the ODE
+    dataset share the same grid).
+
+    Args:
+        curriculum (Curriculum): the curriculum whose ``DifficultyMeasurer``
+            holds the loaded levels.
+    Returns:
+        tuple: ``((X_branch, x_trunk), Y)`` with one block per level.
+    """
+    dm = curriculum.DM
+    X_branch = x_trunk = Y = None
+    for level in dm.dataset.noise_levels:
+        (x_branch, x_trunk), y = dm.dataset.get_data(level)
+        if X_branch is None:
+            X_branch, Y = x_branch, y
         else:
             X_branch = jnp.concatenate([X_branch, x_branch], axis=0)
             Y = jnp.concatenate([Y, y], axis=0)
@@ -205,26 +211,19 @@ def _concat_data(config: Config):
     return (X_branch, x_trunk), Y
 
 
-def _load_test_data(config: Config) -> tuple:
+def _load_test_data(curriculum: Curriculum) -> tuple:
     """
-    Load the test data based on the configuration.
+    Load the test partition of the hardest level.
+
+    Reuses the dataset instance built by the ``DifficultyMeasurer``, so heat's
+    pre-loaded core data (when configured) is shared with the training levels.
 
     Args:
-        config (Config): The configuration object.
-
+        curriculum (Curriculum): the curriculum holding the dataset instance.
     Returns:
-        tuple: A tuple containing the test data.
+        tuple: ``((x_branch, x_trunk), y)`` for the test partition.
     """
-    n_s = config.dataset.num_samples
-    num_samples = n_s if isinstance(n_s, int) else n_s[-1]
-    test_data = get_data(
-        name=config.dataset.type,
-        noise_level=config.dataset.noise_levels[-1],
-        num_samples=num_samples,
-        test=True,
-    )
-    (s, x), u = test_data
-    return (s, x), u
+    return curriculum.DM.dataset.get_test_data()
 
 
 def train(model, config: Config) -> tuple[TrainState, dict]:
@@ -255,7 +254,7 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
     train_steper = jax.jit(train_step_fn, static_argnames=("apply_fn",))
     model_fn = jax.jit(model.apply)
 
-    (x_Branch_test, xTrunk_test), y_test = _load_test_data(config)
+    (x_Branch_test, xTrunk_test), y_test = _load_test_data(curriculum)
     x_Branch_test = curriculum.DM._norm_data(x_Branch_test)
     x_test = (x_Branch_test, xTrunk_test)
     eval_fn = partial(_eval_test, config=config, model_fn=model_fn, x_test=x_test, y_test=y_test)
@@ -329,7 +328,8 @@ def train(model, config: Config) -> tuple[TrainState, dict]:
         "train": metrics_logger.train_losses,
         "test": metrics_logger.test_losses,
         "config": config,
-        "curriculum": curriculum
+        "curriculum": curriculum,
+        "logger": metrics_logger,
     }
 
 
