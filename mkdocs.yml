@@ -1,28 +1,26 @@
-site_name: MFCL — Multifidelity Curriculum Learning
+site_name: MFCL — Multifidelity Curriculum Learning Toolkit
 site_description: A plug-and-play framework for training neural operators and neural networks using multifidelity curriculum learning strategies
 site_url: https://luissantos69.github.io/Curriculum_Learning/
 repo_url: https://github.com/luissantos69/Curriculum_Learning
-repo_name: luissantos69/Curriculum_Learning
 edit_uri: edit/main/docs/
 
 theme:
   name: material
   palette:
     - scheme: default
-      primary: indigo
-      accent: indigo
+      primary: blue grey
+      accent: blue
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: black
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
   font:
-    text: Roboto
-    code: Roboto Mono
+    text: Serif
+    code: Sans Serif
   features:
     - navigation.sections
     - navigation.top
@@ -50,6 +48,9 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - toc:
       permalink: true
+
+extra_css:
+  - stylesheets/extra.css
 
 plugins:
   - search

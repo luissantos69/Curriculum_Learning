@@ -1,8 +1,8 @@
-# MFCL — Multifidelity Curriculum Learning
+# MFCL — Multifidelity Curriculum Learning Toolkit
 
-A plug-and-play framework for training neural operators and ML models using multifidelity curriculum learning strategies.
+A plug-and-play framework for training neural operators and ML models using multi-fidelity curriculum learning strategies.
 
-**Author:** [Luis Felipe dos Santos Ribeiro](mailto:luissantos@tecgraf.puc-rio.br)
+**Author:** [Luis Felipe dos Santos Ribeiro](mailto:englfsantosr@gmail.com)
 
 **Version:** 1.2.0 — **License:** [MIT](https://github.com/luissantos69/Curriculum_Learning/blob/main/LICENSE) — **Changelog:** [CHANGELOG.md](https://github.com/luissantos69/Curriculum_Learning/blob/main/CHANGELOG.md)
 
@@ -10,7 +10,7 @@ A plug-and-play framework for training neural operators and ML models using mult
 
 ## Overview
 
-Curriculum learning (CL) is a training strategy that presents data in a meaningful order — from easy to hard — to improve convergence and generalization. This framework implements multiple CL algorithms (one-pass, baby-step and Self-Paced Learning) for neural operators and general ML models, leveraging multifidelity data to build curricula.
+Curriculum learning (CL) is a training strategy that presents data in a meaningful order — from easy to hard — to improve training convergence and the model's generalization. This toolkit provide a set of methods comprising multiple CL algorithms (one-pass, baby-step and Self-Paced Learning) for developing neural operators and general ML models, leveraging multi-fidelity data within the training loop.
 
 ### Implemented Methods
 
@@ -18,7 +18,7 @@ Curriculum learning (CL) is a training strategy that presents data in a meaningf
 |--------|------|--------|
 | **One-Pass** | Predefined CL | ✅ Done |
 | **Baby-Step** | Predefined CL | ✅ Done |
-| **Self-Paced Learning (SPL)** | Automatic CL | ✅ MVP done |
+| **Self-Paced Learning (SPL)** | Automatic CL | ✅ Done |
 
 ### Example Problems
 

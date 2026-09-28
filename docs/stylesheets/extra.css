@@ -1,0 +1,9 @@
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  text-align: center;
+}
+
+.md-typeset table:not([class]) th:first-child,
+.md-typeset table:not([class]) td:first-child {
+  text-align: left;
+}
