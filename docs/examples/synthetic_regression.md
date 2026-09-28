@@ -57,3 +57,27 @@ state, metrics = train(model, config)
 | Self-Paced Learning | `one_pass` | `SPL` | `linear` only |
 
 For synthetic data, **index 0 = noisiest (hardest)** — opposite to PDE datasets where index 0 = coarsest (easiest). Adjust `noise_levels` order if you want easy→hard.
+
+## Results
+
+Four training strategies are compared: **One-Pass**, **Baby-Step**, **Single Fidelity**, and **Self-Paced Learning (SPL)**.
+
+### **Training & Test Loss**
+
+![Loss curves comparison](images/synthetic_regression_loss_curves.png)
+
+### **L2 Relative Error Distribution**
+
+![L2 error boxplot](images/synthetic_regression_boxplot.png)
+
+### **Summary on the HF test dataset**
+
+| Strategy | MSE Test Loss | Rel. L2 (%) (Mean) | Rel. L2 (%) (Std) | Rel. L2 (%) (Min) | Rel. L2 (%) (Max) |
+|-----------------|-----------|-----------------|----------------|-----------------|----------------|
+| **One-Pass** | 1.70e-01 | 3.495 | 2.759 | 0.190 | 7.319 |
+| **Baby-Step** | 3.13e-01 | 1.419 | 1.468 | 0.374 | 5.731 |
+| **Single Fidelity** | 5.99e-02 | 2.163 | 2.739 | 0.088 | 9.210 |
+| **SPL** | 1.97e-01 | 5.609 | 4.940 | 0.033 | 12.817 |
+
+!!! info "Observation"
+    In this synthetic regression problem, Baby-Step achieves the lowest mean L2 error (1.419), followed by Single Fidelity (2.163) and One-Pass (3.495). SPL shows higher error due to the automatic pacing not being as well-suited for this simpler regression task.

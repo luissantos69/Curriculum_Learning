@@ -67,3 +67,30 @@ state, metrics = train(model, config)
 | 4 | Finest / hardest | 10 |
 
 > **Note:** For PDE datasets, index 0 = coarsest (easiest). The curriculum progresses from index 0 → N-1.
+
+## Results
+
+Three training strategies are compared: **One-Pass** (predefined curriculum), **Baby-Step** (predefined curriculum with growing pool), and **Single Fidelity** (trained only on highest-fidelity data).
+
+### Training & Test Loss
+
+![Loss curves comparison](images/simple_ode_loss_curves.png)
+
+Both curriculum strategies (One-Pass and Baby-Step) converge to a test loss of ~3e-02, while Single Fidelity plateaus at ~3.8e-01 — an order of magnitude worse.
+
+### L2 Relative Error Distribution
+
+![L2 error histogram](images/simple_ode_histogram.png)
+
+![L2 error boxplot](images/simple_ode_boxplot.png)
+
+### Summary on the HF test dataset
+
+| Strategy | MSE Test Loss | Rel. L2 (%) (Mean) | Rel. L2 (%) (Std) | Rel. L2 (%) (Min) | Rel. L2 (%) (Max) |
+|-----------------|-----------|-----------------|----------------|-----------------|----------------|
+| **One-Pass** | 3.01e-02 | 8.487 | 8.629 | 0.284 | 75.286 |
+| **Baby-Step** | 3.12e-02 | 9.430 | 9.411 | 0.269 | 76.294 |
+| **Single Fidelity** | 3.77e-01 | 16.295 | 16.716 | 0.242 | 127.656 |
+
+!!! success "Key takeaway"
+    Curriculum learning strategies (One-Pass and Baby-Step) achieve significantly better generalization than Single-Fidelity (HF)standard training, with ~2x lower mean L2 error and ~12x lower test loss.

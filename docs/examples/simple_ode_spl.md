@@ -65,3 +65,33 @@ state, metrics = train(model, config)
 - Only `curriculum_rule: linear` works with SPL; `discrete`/`exponential` raise `ValueError`.
 - Expertise grows as `λ(t) = initial_rate + (1 - initial_rate) * (t / t_end)` clipped to 1.0.
 - `dataset.type: simple_ode_spl` uses the same data as `simple_ode` but exposes all levels upfront for SPL's sample selection.
+
+## Results
+
+Two strategies are compared: **Self-Paced Learning (SPL)** and **Single Fidelity** (baseline).
+
+### SPL Weight Evolution
+
+![SPL weights heatmap](images/simple_ode_spl_weights.png)
+
+The heatmap shows which samples SPL selects over training iterations. White (weight=1) means selected, black (weight=0) means excluded. SPL progressively includes more samples as training advances.
+
+### Training & Test Loss
+
+![Loss curves comparison](images/simple_ode_spl_loss_curves.png)
+
+### L2 Relative Error Distribution
+
+![L2 error histogram](images/simple_ode_spl_histogram.png)
+
+![L2 error boxplot](images/simple_ode_spl_boxplot.png)
+
+### Summary on the HF test dataset
+
+| Strategy | MSE Test Loss | Rel. L2 (%) (Mean) | Rel. L2 (%) (Std) | Rel. L2 (%) (Min) | Rel. L2 (%) (Max) |
+|-----------------|-----------|-----------------|----------------|-----------------|----------------|
+| **SPL** | 1.83e-02 | 3.575 | 3.049 | 0.216 | 24.379 |
+| **Single Fidelity** | 9.67e-02 | 4.814 | 4.238 | 0.220 | 31.066 |
+
+!!! success "Key takeaway"
+    SPL achieves ~5x lower test loss and ~26% lower mean L2 error than Single Fidelity, demonstrating the benefit of automatic sample selection on the antiderivative problem.
